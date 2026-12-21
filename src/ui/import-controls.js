@@ -1,11 +1,11 @@
     let operatorImportDialogCleanup = null;
 
     function getImportErrorMessage(error) {
-        return error instanceof Error ? error.message : '未知错误';
+        return error instanceof Error ? error.message : t('common.unknownError');
     }
 
     function formatOperatorImportDiff(diff) {
-        return `新增 ${diff.added} / 移除 ${diff.removed} / 当前 ${diff.total}`;
+        return t('import.diffSummary', { added: diff.added, removed: diff.removed, total: diff.total });
     }
 
     function setOperatorImportStatus(statusEl, message, type = '') {
@@ -33,23 +33,28 @@
         const targetAccountId = normalizeAccountId(accountId);
         const sanitizedNames = sanitizeOperatorNames(names);
         if (sanitizedNames.length === 0) {
-            const message = '未能识别有效的干员数据，请检查 JSON/TXT 内容。';
+            const message = t('import.noValidData');
             setOperatorImportStatus(statusEl, message, 'warning');
-            showPrtsToast('未能识别有效的干员数据', 'warning', '请检查文件或粘贴内容后重试。');
+            showPrtsToast(t('import.noValidDataTitle'), 'warning', t('import.noValidDataDetail'));
             return false;
         }
 
         const nextState = await confirmOperatorImport(targetAccountId, sanitizedNames, training, sourceLabel);
         if (!nextState) {
-            setOperatorImportStatus(statusEl, '已取消导入，未修改账号数据。');
+            setOperatorImportStatus(statusEl, t('import.cancelled'));
             return false;
         }
-        const accountLabel = nextState.accountMeta[targetAccountId].label;
+        const accountLabel = nextState.accountMeta[targetAccountId].labelSource === 'default'
+            ? t('account.defaultLabel', { id: targetAccountId })
+            : nextState.accountMeta[targetAccountId].label;
         const diff = getOperatorImportDiff(nextState.accountsData[targetAccountId], sanitizedNames);
         const diffText = formatOperatorImportDiff(diff);
-        const sourceText = sourceLabel ? `来源：${sourceLabel}` : '来源：导入内容';
+        const sourceText = t('import.sourcePrefix', { source: sourceLabel || t('import.sourceDefault') });
         const unrecognizedNames = sanitizedNames.filter(name => !Object.prototype.hasOwnProperty.call(OP_ID_MAP, name));
-        const recognitionText = `已识别 ${sanitizedNames.length - unrecognizedNames.length} 名 / 未识别 ${unrecognizedNames.length} 名`;
+        const recognitionText = t('import.recognitionSummary', {
+            recognized: sanitizedNames.length - unrecognizedNames.length,
+            unrecognized: unrecognizedNames.length
+        });
 
         nextState.accountsData[targetAccountId] = sanitizedNames;
         nextState.accountsTraining[targetAccountId] = training;
@@ -57,10 +62,13 @@
         refreshAccountStateUi();
 
         const type = unrecognizedNames.length ? 'warning' : 'success';
-        const message = unrecognizedNames.length ? `${accountLabel} 导入完成，请核对未识别名称` : `${accountLabel} 导入成功`;
+        const message = t(unrecognizedNames.length ? 'import.doneUnrecognized' : 'import.doneSuccess', { label: accountLabel });
         const detail = [diffText, sourceText, recognitionText];
         if (unrecognizedNames.length) {
-            detail.push(`未识别名称：${unrecognizedNames.join('、')}`, '这些名称已保留，请核对拼写；新干员可能尚未收录。');
+            detail.push(
+                t('import.unrecognizedList', { list: formatListJoin(unrecognizedNames) }),
+                t('import.unrecognizedHint')
+            );
         }
         setOperatorImportStatus(statusEl, `${message}\n${detail.join('\n')}`, type);
         showPrtsToast(message, type, detail.join('\n'));
@@ -71,31 +79,31 @@
         if (!file) return Promise.resolve(false);
 
         if (file.size > OPERATOR_IMPORT_MAX_BYTES) {
-            const message = '文件过大，请选择较小的 JSON/TXT 干员数据文件。';
+            const message = t('import.fileTooLarge');
             setOperatorImportStatus(statusEl, message, 'error');
-            showPrtsToast('导入失败', 'error', message);
+            showPrtsToast(t('import.failedTitle'), 'error', message);
             return Promise.resolve(false);
         }
 
-        setOperatorImportStatus(statusEl, `正在读取 ${file.name || '导入文件'}…`, 'loading');
+        setOperatorImportStatus(statusEl, t('import.readingFile', { name: file.name || t('import.defaultFileName') }), 'loading');
         return new Promise(resolve => {
             const reader = new FileReader();
             reader.onload = async event => {
                 try {
                     const { names, training } = parseImportedOperators(event.target.result, file.name);
-                    resolve(await applyImportedOperatorNames(accountId, names, file.name || '文件导入', statusEl, training));
+                    resolve(await applyImportedOperatorNames(accountId, names, file.name || t('import.sourceFile'), statusEl, training));
                 } catch (error) {
                     const message = getImportErrorMessage(error);
                     console.error('[Better PRTS] 导入干员数据失败', error);
-                    setOperatorImportStatus(statusEl, `导入失败：${message}`, 'error');
-                    showPrtsToast('导入失败', 'error', message);
+                    setOperatorImportStatus(statusEl, t('import.failedStatus', { message }), 'error');
+                    showPrtsToast(t('import.failedTitle'), 'error', message);
                     resolve(false);
                 }
             };
             reader.onerror = () => {
-                const message = reader.error?.message || '无法读取文件，请重试。';
-                setOperatorImportStatus(statusEl, `导入失败：${message}`, 'error');
-                showPrtsToast('导入失败', 'error', message);
+                const message = reader.error?.message || t('import.cannotReadFile');
+                setOperatorImportStatus(statusEl, t('import.failedStatus', { message }), 'error');
+                showPrtsToast(t('import.failedTitle'), 'error', message);
                 resolve(false);
             };
             reader.readAsText(file);
@@ -128,17 +136,17 @@
         const title = document.createElement('h2');
         title.id = 'prts-import-dialog-title';
         title.className = 'prts-import-title';
-        title.textContent = `导入到 ${getAccountLabel(targetAccountId)}`;
+        title.textContent = t('import.dialogTitle', { label: getAccountLabel(targetAccountId) });
         const subtitle = document.createElement('p');
         subtitle.className = 'prts-import-subtitle';
-        subtitle.textContent = '导入前请核对目标账号。确认后会替换该账号的干员名单和练度。';
+        subtitle.textContent = t('import.dialogSubtitle');
         headingWrap.appendChild(title);
         headingWrap.appendChild(subtitle);
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.className = 'prts-import-close';
-        closeBtn.setAttribute('aria-label', '关闭导入窗口');
+        closeBtn.setAttribute('aria-label', t('import.closeAria'));
         closeBtn.appendChild(createPrtsIcon('close'));
         closeBtn.onclick = closeOperatorImportDialog;
 
@@ -151,18 +159,18 @@
         const label = document.createElement('label');
         label.className = 'prts-import-label';
         label.htmlFor = 'prts-import-textarea';
-        label.textContent = '粘贴干员数据';
+        label.textContent = t('import.pasteLabel');
 
         const textarea = document.createElement('textarea');
         textarea.id = 'prts-import-textarea';
         textarea.className = 'prts-import-textarea';
         textarea.spellcheck = false;
-        textarea.placeholder = '每行填写一个干员名称，或粘贴 MAA 导出的 JSON 内容';
+        textarea.placeholder = t('import.pastePlaceholder');
 
         const help = document.createElement('p');
         help.id = 'prts-import-dialog-help';
         help.className = 'prts-import-help';
-        help.textContent = 'TXT 每行填写一个干员名；空行及以 # 或 // 开头的行会被忽略。';
+        help.textContent = t('import.helpText');
 
         const actions = document.createElement('div');
         actions.className = 'prts-import-actions';
@@ -175,25 +183,25 @@
         const fileBtn = document.createElement('button');
         fileBtn.type = 'button';
         fileBtn.className = 'prts-import-action';
-        fileBtn.textContent = '选择文件';
+        fileBtn.textContent = t('import.chooseFile');
         fileBtn.onclick = () => fileInput.click();
 
         const pasteBtn = document.createElement('button');
         pasteBtn.type = 'button';
         pasteBtn.className = 'prts-import-action primary';
-        pasteBtn.textContent = '导入粘贴内容';
+        pasteBtn.textContent = t('import.importPasted');
 
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
         cancelBtn.className = 'prts-import-action';
-        cancelBtn.textContent = '关闭';
+        cancelBtn.textContent = t('common.close');
         cancelBtn.onclick = closeOperatorImportDialog;
 
         const status = document.createElement('div');
         status.className = 'prts-import-status';
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
-        status.textContent = '请选择文件，或在文本框粘贴干员数据后导入。';
+        status.textContent = t('import.initialStatus');
 
         const setBusy = busy => {
             sklandBtn.disabled = busy;
@@ -213,9 +221,9 @@
         pasteBtn.onclick = async () => {
             const rawText = textarea.value;
             if (!rawText.trim()) {
-                const message = '请先粘贴 JSON 内容，或每行填写一个干员名称。';
+                const message = t('import.emptyPaste');
                 setOperatorImportStatus(status, message, 'error');
-                showPrtsToast('无法导入空内容', 'error', message);
+                showPrtsToast(t('import.emptyPasteTitle'), 'error', message);
                 textarea.focus();
                 return;
             }
@@ -223,12 +231,12 @@
             setBusy(true);
             try {
                 const { names, training } = parseImportedOperators(rawText, '');
-                await applyImportedOperatorNames(targetAccountId, names, '粘贴内容', status, training);
+                await applyImportedOperatorNames(targetAccountId, names, t('import.sourcePaste'), status, training);
             } catch (error) {
                 const message = getImportErrorMessage(error);
                 console.error('[Better PRTS] 粘贴导入干员数据失败', error);
-                setOperatorImportStatus(status, `导入失败：${message}`, 'error');
-                showPrtsToast('导入失败', 'error', message);
+                setOperatorImportStatus(status, t('import.failedStatus', { message }), 'error');
+                showPrtsToast(t('import.failedTitle'), 'error', message);
             } finally {
                 setBusy(false);
             }
@@ -236,8 +244,11 @@
 
         const sources = document.createElement('div');
         sources.className = 'prts-import-sources';
-        const sklandBtn = createPrtsButton({ className: 'prts-import-action', text: '森空岛导入',
-            icon: 'skland', title: '打开森空岛，在新页面选择目标账号', onClick: handleOpenSklandImport });
+        const sklandBtn = createPrtsButton({
+            className: 'prts-import-action', text: t('filter.sklandImport'),
+            icon: 'skland', title: t('import.sklandBtnTitle'), onClick: handleOpenSklandImport
+        });
+        sklandBtn.hidden = isEnglishLocale();
         sources.appendChild(sklandBtn);
         sources.appendChild(fileBtn);
         actions.appendChild(pasteBtn);
@@ -308,10 +319,8 @@
             opened = null;
         }
         showPrtsToast(
-            opened ? '已打开森空岛页面' : '已尝试打开森空岛页面',
+            opened ? t('import.sklandOpened') : t('import.sklandTryOpen'),
             opened ? 'success' : 'warning',
-            opened
-                ? '请登录森空岛，然后在 Better-PRTS-Plus 导入面板中读取干员数据。'
-                : '如果没有看到新窗口，请手动打开 https://www.skland.com/index，登录后使用 Better-PRTS-Plus 导入面板。'
+            opened ? t('import.sklandOpenedDetail') : t('import.sklandFallbackDetail')
         );
     }

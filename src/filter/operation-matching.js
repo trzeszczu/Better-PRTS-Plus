@@ -14,7 +14,7 @@
                     .map(op => op.name);
                 return {
                     index,
-                    name: group.name || '未命名干员组',
+                    name: group.name || (typeof t === 'function' ? t('card.unnamedGroup') : '未命名干员组'),
                     candidates,
                     total: allowedNames.length
                 };
@@ -126,44 +126,56 @@
         const details = [];
         const unknown = [];
         const issues = [];
+        const tr = (key, params) => t(key, params);
         const addIssue = (label, current, required, status = 'low') => {
             issues.push({ label, current, required, status });
         };
-        const check = (label, required, actual) => {
+        const unknownText = tr('training.unknown');
+        const levelLabel = tr('training.level');
+        const eliteLabel = tr('training.elite');
+        const potLabel = tr('training.potential');
+        const check = (label, required, actual, isPot = false) => {
             if (!Number.isInteger(required) || required < 0) return;
-            const unit = label === '潜能' ? '潜' : '级';
+            const unit = isPot ? tr('training.unitPot') : tr('training.unitLevel');
             if (!Number.isInteger(actual)) {
                 unknown.push(label);
-                addIssue(label, '未知', `${required}${unit}`, 'unknown');
+                addIssue(label, unknownText, `${required}${unit}`, 'unknown');
             } else if (actual < required) {
                 details.push(`${label} ${actual}/${required}`);
                 addIssue(label, `${actual}${unit}`, `${required}${unit}`);
             }
         };
-        const eliteText = elite => ['', '精一', '精二'][elite] ?? '精英化未知';
+        const eliteText = elite => [tr('training.elite0'), tr('training.elite1'), tr('training.elite2')][elite] ?? tr('training.eliteUnknown');
+        let hasLevelDetail = false;
         if (Number.isInteger(requirements.level) && requirements.level > 0) {
             const requiredElite = Number.isInteger(requirements.elite) ? eliteText(requirements.elite) : '';
+            const requiredLevelText = tr('training.levelValue', { elite: requiredElite, level: requirements.level });
             if (!Number.isInteger(training?.elite) || !Number.isInteger(training?.level)) {
-                unknown.push('等级');
-                addIssue('等级', '未知', `${requiredElite}${requirements.level}级`, 'unknown');
+                unknown.push(levelLabel);
+                addIssue(levelLabel, unknownText, requiredLevelText, 'unknown');
             }
             else if (Number.isInteger(requirements.elite) && requirements.elite >= 0
                 ? training.elite < requirements.elite ||
                   (training.elite === requirements.elite && training.level < requirements.level)
                 : training.level < requirements.level) {
-                details.push(`当前${eliteText(training.elite)}${training.level}级，要求${requiredElite}${requirements.level}级`);
-                addIssue('等级', `${eliteText(training.elite)}${training.level}级`, `${requiredElite}${requirements.level}级`);
+                const currentLevelText = tr('training.levelValue', { elite: eliteText(training.elite), level: training.level });
+                details.push(tr('training.levelDetail', { current: currentLevelText, required: requiredLevelText }));
+                addIssue(levelLabel, currentLevelText, requiredLevelText);
+                hasLevelDetail = true;
             }
         }
         if (requirements.elite > 0) {
             if (!Number.isInteger(training?.elite)) {
-                if (!unknown.includes('等级')) {
-                    unknown.push('精英化');
-                    addIssue('精英化', '未知', eliteText(requirements.elite), 'unknown');
+                if (!unknown.includes(levelLabel)) {
+                    unknown.push(eliteLabel);
+                    addIssue(eliteLabel, unknownText, eliteText(requirements.elite).trim(), 'unknown');
                 }
-            } else if (training.elite < requirements.elite && !details.some(detail => detail.startsWith('当前'))) {
-                details.push(`当前${eliteText(training.elite) || '无'}，要求${eliteText(requirements.elite)}`);
-                addIssue('精英化', eliteText(training.elite) || '未精英化', eliteText(requirements.elite));
+            } else if (training.elite < requirements.elite && !hasLevelDetail) {
+                const currentElite = training.elite === 0 ? tr('training.none') : eliteText(training.elite).trim();
+                const currentEliteCell = training.elite === 0 ? tr('training.unpromoted') : eliteText(training.elite).trim();
+                const reqElite = eliteText(requirements.elite).trim();
+                details.push(tr('training.levelDetail', { current: currentElite, required: reqElite }));
+                addIssue(eliteLabel, currentEliteCell, reqElite);
             }
         }
         // 前端 parsedContent 使用驼峰字段，原始作业 JSON 使用下划线。
@@ -176,27 +188,27 @@
                     ? Number.isInteger(mastery) ? 7 + mastery : undefined
                     : training.mainSkill
                 : undefined;
-            const skillText = level => ({ 8: '专一', 9: '专二', 10: '专三' }[level] || `${level}级`);
-            const skillLabel = Number.isInteger(skill) && skill >= 1 && skill <= 3 ? `${skill}技能` : '技能';
+            const skillText = level => ({ 8: tr('training.m1'), 9: tr('training.m2'), 10: tr('training.m3') }[level] || tr('training.skillLevel', { level }));
+            const skillLabel = Number.isInteger(skill) && skill >= 1 && skill <= 3 ? tr('training.skillLabel', { skill }) : tr('training.skillGeneric');
             if (skillLevel > 7 && (!Number.isInteger(skill) || skill < 1 || skill > 3)) {
-                unknown.push('技能编号');
-                addIssue('技能编号未标注', '未知', skillText(skillLevel), 'unknown');
+                unknown.push(tr('training.skillIndex'));
+                addIssue(tr('training.skillIndexMissing'), unknownText, skillText(skillLevel), 'unknown');
             } else if (!Number.isInteger(actual)) {
-                unknown.push('技能');
-                addIssue(skillLabel, '未知', skillText(skillLevel), 'unknown');
+                unknown.push(tr('training.skillGeneric'));
+                addIssue(skillLabel, unknownText, skillText(skillLevel), 'unknown');
             } else if (actual < skillLevel) {
-                details.push(`${skillLabel}当前${skillText(actual)}，要求${skillText(skillLevel)}`);
+                details.push(tr('training.skillDetail', { label: skillLabel, current: skillText(actual), required: skillText(skillLevel) }));
                 addIssue(skillLabel, skillText(actual), skillText(skillLevel));
             }
         }
         const moduleType = { 1: 'X', 2: 'Y', 3: 'D', 4: 'A', 5: 'B' }[requirements.module];
         if (moduleType) {
             const moduleLevel = requirements.moduleLevel ?? requirements.module_level;
-            check(`模组${moduleType}`, moduleLevel > 0 ? moduleLevel : 1, training?.[`mod${moduleType}`]);
+            check(tr('training.module', { type: moduleType }), moduleLevel > 0 ? moduleLevel : 1, training?.[`mod${moduleType}`], false);
         }
-        check('潜能', requirements.potential, training?.potential);
-        if (details.length) return { status: 'low', detail: details.join('、'), issues };
-        return unknown.length ? { status: 'unknown', detail: `${unknown.join('、')}数据未知`, issues } : { status: 'ok' };
+        check(potLabel, requirements.potential, training?.potential, true);
+        if (details.length) return { status: 'low', detail: formatListJoin(details), issues };
+        return unknown.length ? { status: 'unknown', detail: tr('training.unknownData', { fields: formatListJoin(unknown) }), issues } : { status: 'ok' };
     }
 
     /**

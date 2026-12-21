@@ -56,10 +56,10 @@
             const backup = buildAccountsBackup();
             const fileName = `better-prts-plus-backup-${formatBackupTimestamp(new Date())}.json`;
             downloadJsonFile(fileName, backup);
-            showPrtsToast('已导出全部配置', 'success', fileName);
+            showPrtsToast(t('backup.exportedToast'), 'success', fileName);
         } catch (error) {
             console.error('[Better PRTS] 导出全部配置失败', error);
-            showPrtsToast('导出全部配置失败', 'error', error instanceof Error ? error.message : '未知错误');
+            showPrtsToast(t('backup.exportFailed'), 'error', error instanceof Error ? error.message : t('common.unknownError'));
         }
     }
 
@@ -83,13 +83,13 @@
 
     function parseAccountsBackup(value) {
         if (Array.isArray(value)) {
-            throw new Error('这看起来是单个账号的干员名单，请使用“导入干员数据”。');
+            throw new Error(t('backup.errSingleRoster'));
         }
         if (!isPlainRecord(value)) {
-            throw new Error('这不是有效的 Better-PRTS-Plus 全部配置备份。');
+            throw new Error(t('backup.errInvalid'));
         }
         if (value.type !== ACCOUNT_BACKUP_TYPE || value.version !== ACCOUNT_BACKUP_VERSION) {
-            throw new Error('备份格式不匹配，请选择 Better-PRTS-Plus 导出的全部配置文件。');
+            throw new Error(t('backup.errMismatch'));
         }
 
         return {
@@ -99,17 +99,20 @@
     }
 
     function formatAccountsBackupSummary(backup) {
+        const formatLabel = id => backup.accountMeta[id].labelSource === 'default'
+            ? t('account.defaultLabel', { id })
+            : backup.accountMeta[id].label;
         const lines = [
-            `将用备份中的 ${getAccountIds(backup.accountsData).length} 个账号覆盖当前全部账号、账号昵称、脚本设置和黑名单，并清除当前保存的森空岛凭据。`,
-            `导入后将切换到：${backup.accountMeta[backup.activeAccountId].label}`,
+            t('backup.summaryLead', { count: getAccountIds(backup.accountsData).length }),
+            t('backup.summarySwitch', { label: formatLabel(backup.activeAccountId) }),
             ''
         ];
 
         getAccountIds(backup.accountsData).forEach(id => {
-            lines.push(`${backup.accountMeta[id].label}：${backup.accountsData[id].length} 名干员`);
+            lines.push(t('backup.summaryAccountLine', { label: formatLabel(id), count: backup.accountsData[id].length }));
         });
         lines.push('');
-        lines.push('确认继续导入？');
+        lines.push(t('backup.summaryConfirm'));
         return lines.join('\n');
     }
 
@@ -142,9 +145,9 @@
                 refreshAccountStateUi(true);
                 refreshSklandSyncControls();
                 syncPageScaffold();
-                throw new Error('导入未完成，部分数据未能还原。请刷新页面核对账号与设置，再重新导入备份；森空岛凭据需重新导入。');
+                throw new Error(t('backup.errPartialRollback'));
             }
-            throw new Error('未能保存备份，已保留原账号、设置和森空岛凭据。请重试。');
+            throw new Error(t('backup.errSaveFailed'));
         }
         publishAccountState(nextState);
         Object.assign(CONFIG, nextConfig);
@@ -167,7 +170,7 @@
             if (!file) return;
 
             if (file.size > ACCOUNT_BACKUP_MAX_BYTES) {
-                showPrtsToast('配置文件过大', 'error', '请选择 Better-PRTS-Plus 导出的备份文件。');
+                showPrtsToast(t('backup.fileTooLarge'), 'error', t('backup.fileTooLargeDetail'));
                 return;
             }
 
@@ -177,23 +180,23 @@
                     const parsed = safeJsonParse(event.target.result, null);
                     const backup = parseAccountsBackup(parsed);
                     const confirmed = await showPrtsConfirm({
-                        title: '导入全部配置',
+                        title: t('backup.importTitle'),
                         message: formatAccountsBackupSummary(backup),
-                        confirmText: '确认导入',
-                        cancelText: '取消',
+                        confirmText: t('import.confirmBtn'),
+                        cancelText: t('common.cancel'),
                         tone: 'danger'
                     });
                     if (!confirmed) return;
 
                     applyAccountsBackup(backup);
-                    showPrtsToast('全部配置导入成功', 'success', `已切换到 ${getAccountLabel(activeAccountId)}。`);
+                    showPrtsToast(t('backup.importedToast'), 'success', t('backup.importedDetail', { label: getAccountLabel(activeAccountId) }));
                 } catch (error) {
                     console.error('[Better PRTS] 导入全部配置失败', error);
-                    showPrtsToast('导入全部配置失败', 'error', error instanceof Error ? error.message : '未知错误');
+                    showPrtsToast(t('backup.importFailed'), 'error', error instanceof Error ? error.message : t('common.unknownError'));
                 }
             };
             reader.onerror = () => {
-                showPrtsToast('导入全部配置失败', 'error', reader.error?.message || '无法读取文件，请重试。');
+                showPrtsToast(t('backup.importFailed'), 'error', reader.error?.message || t('import.cannotReadFile'));
             };
             reader.readAsText(file);
         };

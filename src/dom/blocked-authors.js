@@ -27,13 +27,13 @@
             saveConfig();
         } catch {
             CONFIG.blockedUsers = previous;
-            showPrtsToast('黑名单保存失败', 'error', '请重试，当前名单未更改。');
+            showPrtsToast(t('blacklist.saveFailed'), 'error', t('blacklist.saveFailedDetail'));
             return;
         }
         syncBlockedAuthors();
         if (fromProfile) document.querySelector('#prts-profile-block-controls button')?.focus({ preventScroll: true });
         requestFilterUpdate();
-        showPrtsToast(blocked ? '已拉黑该用户' : '已解除拉黑', 'success');
+        showPrtsToast(t(blocked ? 'blacklist.blockedToast' : 'blacklist.unblockedToast'), 'success');
     }
 
     function syncBlockedAuthorCard(cardInner, operation) {
@@ -51,14 +51,15 @@
     function renderBlockedUsers() {
         const list = document.getElementById('prts-blacklist-list');
         if (!list) return;
-        const signature = JSON.stringify(CONFIG.blockedUsers);
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, CONFIG.blockedUsers]);
         if (list.dataset.users === signature) return;
         const hadFocus = list.contains(document.activeElement);
         list.replaceChildren();
         if (!CONFIG.blockedUsers.length) {
             const empty = document.createElement('p');
             empty.className = 'prts-about-description';
-            empty.textContent = '黑名单为空。开启后，可在用户个人主页拉黑。';
+            empty.textContent = t('blacklist.empty');
             list.appendChild(empty);
         }
         for (const user of CONFIG.blockedUsers) {
@@ -68,14 +69,14 @@
             link.className = 'prts-blacklist-user';
             link.href = `/profile/${user.id}?prts_blacklist=${user.id}`;
             link.textContent = user.name;
-            link.title = `查看 ${user.name} 的主页（ID ${user.id}）`;
+            link.title = t('blacklist.viewProfileTitle', { name: user.name, id: user.id });
             const id = document.createElement('span');
             id.className = 'prts-blacklist-id';
             id.textContent = `ID ${user.id}`;
             link.appendChild(id);
             row.appendChild(link);
             row.appendChild(createPrtsButton({
-                text: '解除拉黑', ariaLabel: `解除拉黑 ${user.name}`,
+                text: t('blacklist.unblock'), ariaLabel: t('blacklist.unblockAria', { name: user.name }),
                 onClick: () => setAuthorBlocked(user.id, user.name, false)
             }));
             list.appendChild(row);
@@ -102,18 +103,19 @@
         const blocked = CONFIG.blockedUsers.some(user => user.id === profileId);
         const hidden = isBlockedAuthorHidden(profileId);
         const name = heading.textContent.trim();
-        const signature = JSON.stringify([profileId, name, blocked, hidden]);
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, profileId, name, blocked, hidden]);
         if (controls.dataset.user === signature) return;
         controls.replaceChildren();
         const blueprint = profileCard.classList.contains('bp6-card') ? 'bp6' : 'bp4';
         controls.appendChild(createPrtsButton({
             className: `${blueprint}-button ${blueprint}-fill ${blueprint}-minimal`,
-            icon: 'blockUsers', text: blocked ? '解除拉黑' : '拉黑此用户',
+            icon: 'blockUsers', text: t(blocked ? 'blacklist.unblock' : 'blacklist.blockUser'),
             onClick: () => setAuthorBlocked(profileId, name, !blocked)
         }));
         if (blocked) {
             const notice = document.createElement('span');
-            notice.textContent = hidden ? '已拉黑该用户。请从悬浮球 → 黑名单进入主页查看作业。' : '正在查看黑名单用户的作业。';
+            notice.textContent = t(hidden ? 'blacklist.profileHiddenNotice' : 'blacklist.profileViewingNotice');
             controls.appendChild(notice);
         }
         controls.dataset.user = signature;
@@ -133,14 +135,14 @@
                 notice = document.createElement('p');
                 notice.className = 'prts-blocked-detail-notice';
                 notice.setAttribute('role', 'status');
-                notice.textContent = '此作业的作者已被拉黑。请从悬浮球 → 黑名单进入该用户主页查看作业。';
+                notice.textContent = t('blacklist.detailNotice');
                 const query = new URLSearchParams(window.location.search);
                 query.delete('op');
                 query.delete('opset');
                 const back = document.createElement('a');
                 back.className = 'prts-btn';
                 back.href = `${window.location.pathname}${query.size ? `?${query}` : ''}`;
-                back.textContent = '返回列表';
+                back.textContent = t('blacklist.backToList');
                 notice.appendChild(back);
                 drawer.appendChild(notice);
             }

@@ -175,7 +175,10 @@
     function getAccountLabel(id) {
         const accountId = normalizeAccountId(id);
         const meta = accountMeta && accountMeta[accountId];
-        return meta?.label || getDefaultAccountLabel(accountId);
+        if (!meta || meta.labelSource === 'default' || meta.label === getDefaultAccountLabel(accountId)) {
+            return typeof t === 'function' ? t('account.defaultLabel', { id: accountId }) : getDefaultAccountLabel(accountId);
+        }
+        return meta.label || getDefaultAccountLabel(accountId);
     }
 
     function getAccountOperatorCount(id) {
@@ -192,19 +195,55 @@
         return true;
     }
 
+    function resolveImportedOperatorName(op) {
+        if (!op || typeof op !== 'object') return '';
+        const byId = typeof resolveOperatorCnNameById === 'function' ? resolveOperatorCnNameById(op.id) : '';
+        if (byId) return byId;
+        const rawName = normalizeOperatorName(op.name);
+        if (rawName) {
+            const byName = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(rawName) : '';
+            return byName || rawName;
+        }
+        return normalizeOperatorName(op.id);
+    }
+
+    function mergeOperatorTraining(existing, incoming) {
+        if (!existing || !Object.keys(existing).length) return incoming;
+        if (!incoming || !Object.keys(incoming).length) return existing;
+        const merged = { ...existing };
+        if (Number.isInteger(incoming.elite) && (!Number.isInteger(merged.elite) || incoming.elite > merged.elite)) {
+            merged.elite = incoming.elite;
+            if (Number.isInteger(incoming.level)) merged.level = incoming.level;
+        } else if (Number.isInteger(incoming.level)) {
+            if (!Number.isInteger(merged.level) ||
+                ((!Number.isInteger(incoming.elite) || incoming.elite === merged.elite) && incoming.level > merged.level)) {
+                merged.level = incoming.level;
+            }
+        }
+        for (const [key, value] of Object.entries(incoming)) {
+            if (key === 'elite' || key === 'level') continue;
+            if (!Number.isInteger(merged[key]) || value > merged[key]) merged[key] = value;
+        }
+        return merged;
+    }
+
     function parseOperatorNamesFromJson(json) {
-        if (!Array.isArray(json)) throw new Error('JSON 数据格式错误：干员名单必须是数组。');
+        if (!Array.isArray(json)) throw new Error(t('import.jsonNotArray'));
         if (json.length === 0) return [];
 
         if (typeof json[0] === 'string') {
-            return sanitizeOperatorNames(json);
+            return sanitizeOperatorNames(json.map(item => {
+                const normalized = normalizeOperatorName(item);
+                const resolved = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(normalized) : '';
+                return resolved || normalized;
+            }));
         }
 
-        if (typeof json[0] === 'object' && json[0] !== null && 'name' in json[0]) {
+        if (typeof json[0] === 'object' && json[0] !== null && ('id' in json[0] || 'name' in json[0])) {
             return sanitizeOperatorNames(
                 json
                     .filter(isOwnedOperatorRecord)
-                    .map(op => normalizeOperatorName(op?.name))
+                    .map(resolveImportedOperatorName)
             );
         }
 
@@ -218,6 +257,10 @@
                 .split(/\r?\n/)
                 .map(line => line.trim())
                 .filter(line => line && !line.startsWith('#') && !line.startsWith('//'))
+                .map(line => {
+                    const resolved = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(line) : '';
+                    return resolved || line;
+                })
         );
     }
 
@@ -226,7 +269,7 @@
         const records = safeJsonParse(text, undefined);
         if (records === undefined) {
             if (/^[\[{]/.test(text.replace(/^\uFEFF/, '').trimStart()) || /\.json$/i.test(fileName)) {
-                throw new Error('JSON 格式错误，请检查内容是否完整、语法是否正确。');
+                throw new Error(t('import.jsonInvalid'));
             }
             return { names: parseOperatorNamesFromText(text), training: {} };
         }
@@ -235,10 +278,14 @@
         const training = {};
         records.forEach(op => {
             if (!isOwnedOperatorRecord(op)) return;
-            const name = normalizeOperatorName(op?.name);
+            const name = resolveImportedOperatorName(op);
             if (!importedNames.has(name)) return;
+            const nextTraining = normalizeOperatorTraining(op);
+            const merged = Object.prototype.hasOwnProperty.call(training, name)
+                ? mergeOperatorTraining(training[name], nextTraining)
+                : nextTraining;
             Object.defineProperty(training, name, {
-                value: normalizeOperatorTraining(op), enumerable: true, configurable: true
+                value: merged, enumerable: true, configurable: true
             });
         });
         return { names, training };

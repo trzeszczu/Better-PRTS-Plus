@@ -31,6 +31,7 @@
         hidePrtsBadge: { group: '作业卡片', label: '隐藏 PRTS 类型标签', icon: 'hidePrtsBadge', default: true, reloadOnDisable: true },
         trainingPromptStyle: { group: '作业卡片', label: '练度提示样式', icon: 'trainingPromptStyle', default: 'COMPACT', options: ['COMPACT', 'DETAILED'], optionLabels: { COMPACT: '缩略', DETAILED: '完整' } },
         autoLoadMore: { group: '页面增强', label: '滚动自动加载更多', icon: 'autoLoadMore', default: true },
+        language: { group: '页面增强', label: '界面语言 / Language', icon: 'language', default: 'AUTO', options: ['AUTO', 'EN', 'ZH'], optionLabels: { AUTO: '自动', EN: 'English', ZH: '中文' } },
         activityShortcuts: { group: '页面增强', label: '活动关卡快捷浮窗', icon: 'activityShortcuts', default: true },
         siteRedesign: { group: '页面增强', label: '全站样式优化', icon: 'siteRedesign', default: false },
         popoverAvatars: { group: '页面增强', label: '干员组弹窗头像', icon: 'popoverAvatars', default: true, legacyKey: 'prts_cfg_visuals', alias: 'visuals', reloadOnDisable: true },
@@ -64,8 +65,14 @@
         const stored = GM_getValue(CONFIG_KEY);
         const parsed = typeof stored === 'string' ? safeJsonParse(stored, null) : stored;
         if (isPlainRecord(parsed)) return normalizeConfig(parsed);
+        const defaultActivityShortcuts = typeof detectSiteLanguage === 'function' && detectSiteLanguage() === 'en'
+            ? false
+            : CONFIG_DEFINITIONS.activityShortcuts.default;
         const legacy = Object.fromEntries(Object.entries(CONFIG_DEFINITIONS).map(([key, definition]) => [
-            key, definition.legacyKey ? GM_getValue(definition.legacyKey, definition.default) : definition.default
+            key,
+            key === 'activityShortcuts'
+                ? defaultActivityShortcuts
+                : (definition.legacyKey ? GM_getValue(definition.legacyKey, definition.default) : definition.default)
         ]));
         const config = normalizeConfig(legacy);
         GM_setValue(CONFIG_KEY, JSON.stringify(config));

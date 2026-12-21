@@ -1,18 +1,18 @@
 // ==UserScript==
-// @name         Better-PRTS-Plus
-// @namespace    https://github.com/ntgmc/Better-PRTS-Plus
+// @name         Better-PRTS-Plus (Global / EN)
+// @namespace    https://github.com/trzeszczu/Better-PRTS-Plus
 // @version      4.5.0
-// @description  按持有干员和练度筛选 PRTS Plus 作业，支持干员组、多账号切换、干员头像展示和深色模式适配。
-// @author       一只摆烂的42
+// @description  Filter PRTS Plus operations by owned operators and training with Global/EN MAA JSON import, EN/ZH UI, avatars, and dark mode support.
+// @author       一只摆烂的42 (upstream) / trzeszczu (Global fork)
 // @match        https://zoot.plus/*
 // @match        https://prts.plus/*
 // @match        https://www.skland.com/*
 // @match        https://skland.com/*
 // @icon         https://prts.plus/favicon.ico
-// @homepage     https://github.com/ntgmc/Better-PRTS-Plus
-// @supportURL   https://github.com/ntgmc/Better-PRTS-Plus/issues
-// @updateURL    https://gh-proxy.com/https://github.com/ntgmc/Better-PRTS-Plus/releases/latest/download/Better-PRTS-Plus.user.js
-// @downloadURL  https://gh-proxy.com/https://github.com/ntgmc/Better-PRTS-Plus/releases/latest/download/Better-PRTS-Plus.user.js
+// @homepage     https://github.com/trzeszczu/Better-PRTS-Plus
+// @supportURL   https://github.com/trzeszczu/Better-PRTS-Plus/issues
+// @updateURL    https://raw.githubusercontent.com/trzeszczu/Better-PRTS-Plus/main/Better-PRTS-Plus.user.js
+// @downloadURL  https://raw.githubusercontent.com/trzeszczu/Better-PRTS-Plus/main/Better-PRTS-Plus.user.js
 // @grant        GM_info
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -32,8 +32,8 @@
 // ==/UserScript==
 
 /*
-    Better-PRTS-Plus
-    Copyright (C) 2023-2026  ntgmc
+    Better-PRTS-Plus (Global / EN fork)
+    Upstream Copyright (C) 2023-2026  ntgmc
 */
 
 (function() {
@@ -88,6 +88,799 @@
 
 
     // =========================================================================
+    //                            MODULE 0.5: 国际化 (i18n)
+    // =========================================================================
+
+    const FORK_UPDATES_MANAGED_BY_USERSCRIPT_MANAGER = true;
+    const FORK_REPO_URL = 'https://github.com/trzeszczu/Better-PRTS-Plus';
+
+    function detectSiteLanguage() {
+        try {
+            if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+                const raw = localStorage.getItem('zoot-plus-lang');
+                if (typeof raw === 'string' && raw.trim()) {
+                    const cleaned = raw.trim().replace(/^["']|["']$/g, '').toLowerCase();
+                    if (cleaned === 'en' || cleaned.startsWith('en-')) return 'en';
+                    if (cleaned === 'cn' || cleaned.startsWith('zh')) return 'zh';
+                }
+            }
+        } catch (_error) {}
+        try {
+            const docLang = typeof document !== 'undefined' ? document.documentElement?.lang : '';
+            if (typeof docLang === 'string' && docLang.trim()) {
+                const normalized = docLang.trim().toLowerCase();
+                if (normalized.startsWith('en')) return 'en';
+                if (normalized.startsWith('zh') || normalized === 'cn') return 'zh';
+            }
+        } catch (_error) {}
+        try {
+            if (typeof document !== 'undefined' && document.documentElement &&
+                typeof navigator !== 'undefined' && typeof navigator.language === 'string' && navigator.language.trim()) {
+                const navLang = navigator.language.trim().toLowerCase();
+                if (navLang.startsWith('zh')) return 'zh';
+                if (navLang.startsWith('en')) return 'en';
+            }
+        } catch (_error) {}
+        return 'zh';
+    }
+
+    function getActiveLanguage() {
+        const setting = typeof CONFIG !== 'undefined' ? CONFIG?.language : 'AUTO';
+        if (setting === 'EN') return 'en';
+        if (setting === 'ZH') return 'zh';
+        return detectSiteLanguage();
+    }
+
+    function isEnglishLocale() {
+        return getActiveLanguage() === 'en';
+    }
+
+    function formatListJoin(items) {
+        return (items || []).join(isEnglishLocale() ? ', ' : '、');
+    }
+
+    const I18N_MESSAGES = {
+        zh: {
+            // Common / Modal
+            'common.ok': '确定',
+            'common.cancel': '取消',
+            'common.close': '关闭',
+            'common.save': '保存',
+            'common.add': '添加',
+            'common.delete': '删除',
+            'common.rename': '改名',
+            'common.back': '返回',
+            'common.closeWindow': '关闭窗口',
+            'common.unknownError': '未知错误',
+            'common.retry': '请重试。',
+            'common.retryLater': '请稍后重试。',
+
+            // Account / Parsers
+            'account.defaultLabel': '账号 {id}',
+            'account.countChip': '{label} · {count} 人',
+            'account.countText': '{count} 名干员',
+            'account.ariaCurrentSingle': '当前账号 {label}，仅有一个账号',
+            'account.ariaCurrentSwitch': '当前账号 {label}，点击切换账号',
+            'account.ariaSwitchTo': '切换到 {label}',
+            'account.titleSwitchTo': '切换到 {label}（账号 {id}）',
+            'account.ariaRename': '重命名 {label}',
+            'account.ariaDelete': '删除 {label}',
+            'account.minOneAccountTitle': '至少需要保留一个账号',
+            'account.selectSwitchAria': '切换当前账号',
+            'account.selectImportAria': '选择导入目标账号',
+            'account.selectNamedFormat': '{label}（账号 {id}）',
+            'account.switchFailed': '切换账号失败',
+            'account.renameTitle': '重命名账号 {id}',
+            'account.renameMessage': '填写新的账号昵称，留空恢复默认名称。',
+            'account.nicknameLabel': '账号昵称',
+            'account.renamedToast': '账号名称已更新',
+            'account.renamedDetail': '{label} / {count} 名干员',
+            'account.renameFailed': '重命名失败',
+            'account.addTitle': '添加账号',
+            'account.addMessage': '填写账号昵称，留空使用默认名称。',
+            'account.addedToast': '账号已添加',
+            'account.addedDetail': '已切换到 {label}，可导入干员数据。',
+            'account.addFailed': '添加账号失败',
+            'account.deleteTitle': '删除账号',
+            'account.deleteMessage': '确认删除 {label}（账号 {id}）？该账号的干员名单（{count} 名）、练度、同步记录及保存的森空岛登录凭据将一并删除，无法撤销。',
+            'account.deleteConfirm': '确认删除',
+            'account.deletedToast': '账号已删除',
+            'account.deleteFailed': '删除账号失败',
+            'account.errDeleted': '目标账号已删除，请重新选择账号。',
+            'account.errCannotAdd': '无法继续添加账号。',
+            'account.errMinOne': '至少需要保留一个账号。',
+
+            // Filter bar
+            'filter.toolbarAria': 'Better-PRTS-Plus 筛选工具栏',
+            'filter.groupAccountsAria': '账号、导入与显示模式',
+            'filter.groupOptionsAria': '阵容与练度筛选',
+            'filter.import': '导入干员',
+            'filter.sklandImport': '森空岛导入',
+            'filter.grayMode': '置灰模式',
+            'filter.hideMode': '隐藏模式',
+            'filter.displayModeAria': '当前为{mode}，点击切换显示模式',
+            'filter.any': '不限',
+            'filter.anyAria': '不限阵容',
+            'filter.perfect': '完美阵容',
+            'filter.support': '允许助战',
+            'filter.training': '校验练度',
+            'filter.trainingTitle': '核对作业标注的练度要求；缺少数据时提示“待核验”',
+            'filter.switchToGray': '切换为置灰模式',
+            'filter.saveFailed': '筛选设置保存失败',
+            'filter.saveFailedDetail': '已保留原筛选，请重试。',
+            'filter.importFirst': '请先导入干员数据',
+            'filter.currentAccount': '当前账号：{label}',
+            'filter.scopeSet': '本作业集',
+            'filter.scopePage': '本页',
+            'filter.counting': '正在统计{scope}作业…',
+            'filter.totalOps': '{scope} {count} 份作业',
+            'filter.scopeTotal': '{scope} {count}',
+            'filter.statAvailable': '可用 {count}',
+            'filter.statSupport': '需助战 {count}',
+            'filter.statPending': '待核验 {count}',
+            'filter.statUnavailable': '不符合 {count}',
+            'filter.notEnabledSuffix': '，未开启筛选',
+            'filter.importFirstSuffix': '，请先导入干员数据后筛选',
+            'filter.hiddenBlockedSuffix': '，已隐藏黑名单用户作业 {count} 份',
+            'filter.hiddenVideoSuffix': '，已隐藏视频作业 {count} 份',
+            'filter.period': '。',
+            'filter.emptySet': '本作业集暂无作业。',
+            'filter.emptyPage': '当前页面暂无作业。正在加载时请稍候，也可调整搜索条件或翻页。',
+            'filter.allHiddenBlocked': '{scope}作业已被黑名单或视频设置隐藏。可在悬浮球中调整设置，或从黑名单进入用户主页查看。',
+            'filter.allHiddenVideo': '{scope}全部是视频作业，已隐藏。可在悬浮球 → 作业卡片中关闭“隐藏视频作业”{extra}。',
+            'filter.allHiddenVideoExtra': '，或查看其他页',
+            'filter.onlyPending': '{scope}暂未找到已确认可用的作业，已保留 {count} 份待核验作业。请查看卡片提示或补充干员数据。',
+            'filter.allHiddenUnavailable': '{scope}没有符合当前筛选条件的作业，已隐藏 {count} 份。可切换为置灰模式查看原因。',
+
+            // Card status & training
+            'card.dataPending': '作业数据待核验',
+            'card.needSupport': '需助战：{name}',
+            'card.lowTrainingCount': '未达要求 {count} 人：{list}',
+            'card.missingCount': '缺 {count} 人：{list}',
+            'card.trainingPending': '练度待核验 · {count} 人',
+            'card.unmarkedTraining': '未标注练度',
+            'card.details': '详情',
+            'card.colItem': '项目',
+            'card.colCurrent': '当前',
+            'card.colRequired': '作业要求',
+            'card.colAria': '{title}：{value}',
+            'card.moreIssues': '还有 {count} 项，展开查看',
+            'card.groupLabel': '干员组：{name}',
+            'card.unnamedGroup': '未命名干员组',
+            'card.noDescription': '暂无文字描述',
+            'card.openVideoAria': '打开参考视频',
+            'card.refVideo': '参考视频',
+            'card.descriptionAria': '作业描述',
+            'card.filterStageAria': '筛选关卡：{label}',
+            'card.cannotFilterStage': '无法应用关卡筛选',
+            'card.cannotFilterStageDetail': '请刷新页面后重试',
+            'card.popoverSkill': '技能 {skill}',
+            'card.followed': '已关注',
+
+            // Training fields
+            'training.unknown': '未知',
+            'training.level': '等级',
+            'training.elite': '精英化',
+            'training.elite0': '',
+            'training.elite1': '精一',
+            'training.elite2': '精二',
+            'training.eliteUnknown': '精英化未知',
+            'training.unpromoted': '未精英化',
+            'training.none': '无',
+            'training.levelValue': '{elite}{level}级',
+            'training.levelDetail': '当前{current}，要求{required}',
+            'training.skillLabel': '{skill}技能',
+            'training.skillGeneric': '技能',
+            'training.skillIndex': '技能编号',
+            'training.skillIndexMissing': '技能编号未标注',
+            'training.skillLevel': '{level}级',
+            'training.m1': '专一',
+            'training.m2': '专二',
+            'training.m3': '专三',
+            'training.skillDetail': '{label}当前{current}，要求{required}',
+            'training.module': '模组{type}',
+            'training.potential': '潜能',
+            'training.unitLevel': '级',
+            'training.unitPot': '潜',
+            'training.unknownData': '{fields}数据未知',
+
+            // Import dialog & confirmation
+            'import.jsonNotArray': 'JSON 数据格式错误：干员名单必须是数组。',
+            'import.jsonInvalid': 'JSON 格式错误，请检查内容是否完整、语法是否正确。',
+            'import.diffSummary': '新增 {added} / 移除 {removed} / 当前 {total}',
+            'import.noValidData': '未能识别有效的干员数据，请检查 JSON/TXT 内容。',
+            'import.noValidDataTitle': '未能识别有效的干员数据',
+            'import.noValidDataDetail': '请检查文件或粘贴内容后重试。',
+            'import.cancelled': '已取消导入，未修改账号数据。',
+            'import.sourcePrefix': '来源：{source}',
+            'import.sourceDefault': '导入内容',
+            'import.sourceFile': '文件导入',
+            'import.sourcePaste': '粘贴内容',
+            'import.recognitionSummary': '已识别 {recognized} 名 / 未识别 {unrecognized} 名',
+            'import.doneUnrecognized': '{label} 导入完成，请核对未识别名称',
+            'import.doneSuccess': '{label} 导入成功',
+            'import.unrecognizedList': '未识别名称：{list}',
+            'import.unrecognizedHint': '这些名称已保留，请核对拼写；新干员可能尚未收录。',
+            'import.fileTooLarge': '文件过大，请选择较小的 JSON/TXT 干员数据文件。',
+            'import.failedTitle': '导入失败',
+            'import.failedStatus': '导入失败：{message}',
+            'import.readingFile': '正在读取 {name}…',
+            'import.defaultFileName': '导入文件',
+            'import.cannotReadFile': '无法读取文件，请重试。',
+            'import.dialogTitle': '导入到 {label}',
+            'import.dialogSubtitle': '导入前请核对目标账号。确认后会替换该账号的干员名单和练度。',
+            'import.closeAria': '关闭导入窗口',
+            'import.pasteLabel': '粘贴干员数据',
+            'import.pastePlaceholder': '每行填写一个干员名称，或粘贴 MAA 导出的 JSON 内容',
+            'import.helpText': '支持 MAA 导出的 JSON（按干员 ID 识别，兼容国服/国际服）或 TXT 每行一个干员名（中英文均可）；空行及以 # 或 // 开头的行会被忽略。',
+            'import.chooseFile': '选择文件',
+            'import.importPasted': '导入粘贴内容',
+            'import.initialStatus': '请选择文件，或在文本框粘贴干员数据后导入。',
+            'import.emptyPaste': '请先粘贴 JSON 内容，或每行填写一个干员名称。',
+            'import.emptyPasteTitle': '无法导入空内容',
+            'import.sklandBtnTitle': '打开森空岛，在新页面选择目标账号',
+            'import.sklandOpened': '已打开森空岛页面',
+            'import.sklandTryOpen': '已尝试打开森空岛页面',
+            'import.sklandOpenedDetail': '请登录森空岛，然后在 Better-PRTS-Plus 导入面板中读取干员数据。',
+            'import.sklandFallbackDetail': '如果没有看到新窗口，请手动打开 https://www.skland.com/index，登录后使用 Better-PRTS-Plus 导入面板。',
+            'import.confirmTarget': '导入到：{label}（账号 {id}）',
+            'import.confirmCountChange': '当前 {before} 名 → 导入后 {after} 名',
+            'import.confirmDiff': '新增 {added} 名 / 移除 {removed} 名',
+            'import.confirmTrainingCount': '含练度数据：{count} / {total} 名干员',
+            'import.confirmNoTraining': '不包含练度数据',
+            'import.confirmReplaceNote': '导入会替换此账号的干员名单和练度。',
+            'import.confirmRemoved': '将移除 {count} 名干员：{list}',
+            'import.confirmDecreased': '练度将降低的干员（{count} 名）：{list}',
+            'import.confirmCleared': '将清空部分或全部练度的干员（{count} 名）：{list}',
+            'import.confirmDangerNote': '请核对目标账号和数据来源，再确认是否覆盖已有数据。',
+            'import.confirmDangerTitle': '导入将覆盖已有数据',
+            'import.confirmPreviewTitle': '导入预览',
+            'import.confirmDangerBtn': '确认覆盖并导入',
+            'import.confirmBtn': '确认导入',
+
+            // Backup
+            'backup.exportedToast': '已导出全部配置',
+            'backup.exportFailed': '导出全部配置失败',
+            'backup.errSingleRoster': '这看起来是单个账号的干员名单，请使用“导入干员数据”。',
+            'backup.errInvalid': '这不是有效的 Better-PRTS-Plus 全部配置备份。',
+            'backup.errMismatch': '备份格式不匹配，请选择 Better-PRTS-Plus 导出的全部配置文件。',
+            'backup.summaryLead': '将用备份中的 {count} 个账号覆盖当前全部账号、账号昵称、脚本设置和黑名单，并清除当前保存的森空岛凭据。',
+            'backup.summarySwitch': '导入后将切换到：{label}',
+            'backup.summaryAccountLine': '{label}：{count} 名干员',
+            'backup.summaryConfirm': '确认继续导入？',
+            'backup.errPartialRollback': '导入未完成，部分数据未能还原。请刷新页面核对账号与设置，再重新导入备份；森空岛凭据需重新导入。',
+            'backup.errSaveFailed': '未能保存备份，已保留原账号、设置和森空岛凭据。请重试。',
+            'backup.fileTooLarge': '配置文件过大',
+            'backup.fileTooLargeDetail': '请选择 Better-PRTS-Plus 导出的备份文件。',
+            'backup.importTitle': '导入全部配置',
+            'backup.importedToast': '全部配置导入成功',
+            'backup.importedDetail': '已切换到 {label}。',
+            'backup.importFailed': '导入全部配置失败',
+
+            // Settings & Panels
+            'settings.floatTitle': '脚本设置（可拖拽）',
+            'settings.floatAria': '打开脚本设置面板，可拖拽',
+            'settings.panelAria': 'Better-PRTS-Plus 设置',
+            'settings.heading': '设置',
+            'settings.closeAria': '关闭脚本设置面板',
+            'settings.collapseAria': '收起{label}',
+            'settings.groupCards': '作业卡片',
+            'settings.groupPage': '页面增强',
+            'settings.groupBlacklist': '黑名单',
+            'settings.groupAccounts': '账号与数据',
+            'settings.groupAbout': '关于',
+            'settings.groupDiagnostics': '诊断',
+            'settings.groupUpdates': '脚本更新',
+            'settings.aboutVersion': '当前版本 {version}',
+            'settings.aboutDesc': '按持有干员和练度筛选 PRTS Plus 作业，支持多账号管理和页面显示调整。',
+            'settings.aboutCredits': '作者：一只摆烂的42（ntgmc） · Global/EN 分支：trzeszczu\n开源协议：GPL-3.0\n感谢 PRTS Plus 提供作业平台。',
+            'settings.linkHomepage': '项目主页',
+            'settings.linkFork': '分支主页 (EN)',
+            'settings.linkGuide': '使用说明',
+            'settings.linkIssues': '问题反馈',
+            'settings.linkReleases': '更新记录',
+            'settings.reloadNotice': '已保存，刷新后生效',
+            'settings.reloadNow': '立即刷新',
+            'settings.saveError': '未能保存“{label}”，已恢复原设置。请重试。',
+            'settings.blacklistHint': '点击名单中的用户名，可进入主页查看其作业。名单保存在本地，关闭功能会保留名单。',
+            'settings.updatePreviewLabel': '更新弹窗预览',
+            'settings.activityPreview': '模拟活动',
+            'settings.activityPreviewEnd': '结束模拟活动',
+            'settings.activityPreviewHint': '普通关、EX 关立即开放，S 关一分钟后开放。点击关卡会应用到原站筛选；刷新页面结束模拟。',
+            'settings.checkUpdates': '检查脚本更新',
+            'settings.checkingUpdates': '正在检查…',
+            'settings.accountMgmt': '账号管理',
+            'settings.addAccount': '添加账号',
+            'settings.importOps': '导入干员数据',
+            'settings.sklandImport': '森空岛导入',
+            'settings.sklandQuickRefresh': '森空岛快捷刷新',
+            'settings.exportBackup': '导出全部配置',
+            'settings.importBackup': '导入全部配置',
+            'settings.floatPosSaveFailed': '悬浮球位置保存失败',
+            'settings.floatPosSaveFailedDetail': '已恢复原位置，请重新拖动。',
+
+            // Config labels & option labels
+            'cfg.language': '界面语言 / Language',
+            'cfg.language.AUTO': '自动',
+            'cfg.language.EN': 'English',
+            'cfg.language.ZH': '中文',
+            'cfg.collapseDescription': '折叠作业描述',
+            'cfg.operatorAvatars': '干员头像',
+            'cfg.stageBadge': '显示关卡代号',
+            'cfg.clickStageFilter': '点击关卡筛选',
+            'cfg.showExactTime': '显示完整上传时间',
+            'cfg.markFollowedAuthors': '标记关注用户作业及作业集',
+            'cfg.cleanLink': '视频链接按钮',
+            'cfg.hideVideo': '隐藏视频作业',
+            'cfg.hidePrtsBadge': '隐藏 PRTS 类型标签',
+            'cfg.trainingPromptStyle': '练度提示样式',
+            'cfg.trainingPromptStyle.COMPACT': '缩略',
+            'cfg.trainingPromptStyle.DETAILED': '完整',
+            'cfg.autoLoadMore': '滚动自动加载更多',
+            'cfg.activityShortcuts': '活动关卡快捷浮窗',
+            'cfg.siteRedesign': '全站样式优化',
+            'cfg.popoverAvatars': '干员组弹窗头像',
+            'cfg.hideSidebar': '折叠侧边栏',
+            'cfg.hideOperatorMatchingSettings': '隐藏原站干员匹配设置',
+            'cfg.announcementTags': '公告分类标签',
+            'cfg.blockUsers': '启用用户黑名单',
+            'cfg.importantUpdatesOnly': '仅重要更新提示（含紧急更新）',
+            'cfg.compatDebug': '兼容诊断',
+
+            // Blacklist
+            'blacklist.defaultUser': '用户 {id}',
+            'blacklist.saveFailed': '黑名单保存失败',
+            'blacklist.saveFailedDetail': '请重试，当前名单未更改。',
+            'blacklist.blockedToast': '已拉黑该用户',
+            'blacklist.unblockedToast': '已解除拉黑',
+            'blacklist.empty': '黑名单为空。开启后，可在用户个人主页拉黑。',
+            'blacklist.viewProfileTitle': '查看 {name} 的主页（ID {id}）',
+            'blacklist.unblock': '解除拉黑',
+            'blacklist.unblockAria': '解除拉黑 {name}',
+            'blacklist.blockUser': '拉黑此用户',
+            'blacklist.profileHiddenNotice': '已拉黑该用户。请从悬浮球 → 黑名单进入主页查看作业。',
+            'blacklist.profileViewingNotice': '正在查看黑名单用户的作业。',
+            'blacklist.detailNotice': '此作业的作者已被拉黑。请从悬浮球 → 黑名单进入该用户主页查看作业。',
+            'blacklist.backToList': '返回列表',
+
+            // Activity shortcuts
+            'activity.previewUnavailable': '暂时无法模拟活动',
+            'activity.previewUnavailableDetail': '请在作业列表加载关卡后重试。',
+            'activity.previewName': '模拟活动 · {name}',
+            'activity.panelAria': '活动关卡快捷筛选',
+            'activity.title': '活动关卡',
+            'activity.titleCount': '活动关卡 · {count}',
+            'activity.switchAria': '切换活动',
+            'activity.closeAria': '关闭活动关卡快捷筛选',
+            'activity.closeTitle': '关闭后可在设置 → 页面增强中恢复',
+            'activity.closeFailed': '活动浮窗关闭失败',
+            'activity.closeFailedDetail': '已保留浮窗，请重试。',
+            'activity.closedToast': '已关闭活动关卡快捷筛选',
+            'activity.closedDetail': '可在设置 → 页面增强中重新开启。',
+            'activity.ongoingCount': '进行中活动（{count}）',
+            'activity.untilTime': '至 {time}（北京时间）',
+            'activity.kind.NORMAL': '普通关',
+            'activity.kind.EX': 'EX 关',
+            'activity.kind.S': 'S 关',
+            'activity.kind.OTHER': '特殊关',
+            'activity.opensAt': '{time} 开放（北京时间）',
+            'activity.ended': '已结束',
+            'activity.open': '已开放',
+            'activity.stageAria': '筛选关卡：{code} {name}',
+            'activity.stageUpcoming': ' · 尚未开放',
+            'activity.stageEnded': ' · 已结束',
+            'activity.stageUnlisted': ' · 作业站尚未收录',
+
+            // Updates & Resources
+            'update.forkManagedTitle': '脚本更新由脚本管理器接管',
+            'update.forkManagedDetail': '当前为 Global/EN 分支，请通过 Tampermonkey 检查 trzeszczu/Better-PRTS-Plus 更新。',
+            'update.level.normal': '普通更新',
+            'update.level.important': '重要更新',
+            'update.level.urgent': '紧急更新',
+            'resource.updatingTitle': '正在更新干员与模组数据…',
+            'resource.updatingDetail': '正在下载数据，请稍候。',
+            'resource.updatedTitle': '数据更新成功',
+            'resource.updatedCacheFailedTitle': '数据已更新，缓存保存失败',
+            'resource.updatedDetail': '干员与模组数据已更新。',
+            'resource.updatedCacheFailedDetail': '本页已使用最新数据，下次打开页面将重新同步。',
+            'resource.failedTitle': '干员与模组数据更新失败',
+            'resource.allSourcesUnavailable': '所有资源下载源均不可用，请稍后重试。',
+            'resource.keepExisting': '{detail}\n继续使用已有数据。',
+
+            // Diagnostics & Announcement tags
+            'diag.title': '兼容诊断',
+            'diag.unrefreshed': '未刷新',
+            'diag.summary': '卡片 {total} · Fiber {fiber} · fallback {fallback} · 无有效数据 {noData}',
+            'tag.update': '更新',
+            'tag.fix': '维护',
+            'tag.event': '活动',
+            'tag.note': '通知'
+        },
+        en: {
+            // Common / Modal
+            'common.ok': 'OK',
+            'common.cancel': 'Cancel',
+            'common.close': 'Close',
+            'common.save': 'Save',
+            'common.add': 'Add',
+            'common.delete': 'Delete',
+            'common.rename': 'Rename',
+            'common.back': 'Back',
+            'common.closeWindow': 'Close dialog',
+            'common.unknownError': 'Unknown error',
+            'common.retry': 'Please try again.',
+            'common.retryLater': 'Please try again later.',
+
+            // Account / Parsers
+            'account.defaultLabel': 'Account {id}',
+            'account.countChip': '{label} · {count} ops',
+            'account.countText': '{count} operators',
+            'account.ariaCurrentSingle': 'Current account {label} (only account)',
+            'account.ariaCurrentSwitch': 'Current account {label}, click to switch',
+            'account.ariaSwitchTo': 'Switch to {label}',
+            'account.titleSwitchTo': 'Switch to {label} (Account {id})',
+            'account.ariaRename': 'Rename {label}',
+            'account.ariaDelete': 'Delete {label}',
+            'account.minOneAccountTitle': 'At least one account must remain',
+            'account.selectSwitchAria': 'Switch active account',
+            'account.selectImportAria': 'Select import target account',
+            'account.selectNamedFormat': '{label} (Account {id})',
+            'account.switchFailed': 'Failed to switch account',
+            'account.renameTitle': 'Rename Account {id}',
+            'account.renameMessage': 'Enter a new nickname, or leave blank to restore the default name.',
+            'account.nicknameLabel': 'Account Nickname',
+            'account.renamedToast': 'Account renamed',
+            'account.renamedDetail': '{label} / {count} operators',
+            'account.renameFailed': 'Failed to rename account',
+            'account.addTitle': 'Add Account',
+            'account.addMessage': 'Enter an account nickname, or leave blank to use the default name.',
+            'account.addedToast': 'Account added',
+            'account.addedDetail': 'Switched to {label}. You can now import operator data.',
+            'account.addFailed': 'Failed to add account',
+            'account.deleteTitle': 'Delete Account',
+            'account.deleteMessage': 'Delete {label} (Account {id})? Its roster ({count} operators), training data, and sync records will be permanently removed.',
+            'account.deleteConfirm': 'Delete',
+            'account.deletedToast': 'Account deleted',
+            'account.deleteFailed': 'Failed to delete account',
+            'account.errDeleted': 'The target account was deleted. Please select another account.',
+            'account.errCannotAdd': 'Cannot add any more accounts.',
+            'account.errMinOne': 'At least one account must remain.',
+
+            // Filter bar
+            'filter.toolbarAria': 'Better-PRTS-Plus Filter Bar',
+            'filter.groupAccountsAria': 'Account, Import & Display Mode',
+            'filter.groupOptionsAria': 'Squad & Training Filters',
+            'filter.import': 'Import Roster',
+            'filter.sklandImport': 'Skland Import',
+            'filter.grayMode': 'Dim Mode',
+            'filter.hideMode': 'Hide Mode',
+            'filter.displayModeAria': 'Currently in {mode}, click to toggle display mode',
+            'filter.any': 'Any',
+            'filter.anyAria': 'No squad filter',
+            'filter.perfect': 'Full Squad',
+            'filter.support': 'Allow Support',
+            'filter.training': 'Check Training',
+            'filter.trainingTitle': 'Verify operator promotion/level/skill/module requirements; marks missing data as Unverified',
+            'filter.switchToGray': 'Switch to Dim Mode',
+            'filter.saveFailed': 'Failed to save filter setting',
+            'filter.saveFailedDetail': 'Previous filter kept. Please try again.',
+            'filter.importFirst': 'Import operator roster first',
+            'filter.currentAccount': 'Current account: {label}',
+            'filter.scopeSet': 'This set',
+            'filter.scopePage': 'This page',
+            'filter.counting': 'Counting operations ({scope})…',
+            'filter.totalOps': '{scope}: {count} operations',
+            'filter.scopeTotal': '{scope}: {count}',
+            'filter.statAvailable': 'Ready {count}',
+            'filter.statSupport': 'Support {count}',
+            'filter.statPending': 'Unverified {count}',
+            'filter.statUnavailable': 'Unavailable {count}',
+            'filter.notEnabledSuffix': ', filter off',
+            'filter.importFirstSuffix': ', import operators to filter',
+            'filter.hiddenBlockedSuffix': ', {count} blocked hidden',
+            'filter.hiddenVideoSuffix': ', {count} video hidden',
+            'filter.period': '.',
+            'filter.emptySet': 'No operations in this set.',
+            'filter.emptyPage': 'No operations on this page. Wait if loading, or adjust your search/filters.',
+            'filter.allHiddenBlocked': 'All operations here were hidden by your blacklist or video filter. Adjust settings in the floating button.',
+            'filter.allHiddenVideo': 'All operations here are video guides and were hidden. Disable "Hide Video Operations" in Settings → Cards{extra}.',
+            'filter.allHiddenVideoExtra': ', or check another page',
+            'filter.onlyPending': 'No confirmed-ready operations found; kept {count} unverified. Check card badges or update your training data.',
+            'filter.allHiddenUnavailable': 'No operations match your current filter ({count} hidden). Switch to Dim Mode to see why.',
+
+            // Card status & training
+            'card.dataPending': 'Operation data unverified',
+            'card.needSupport': 'Support: {name}',
+            'card.lowTrainingCount': 'Below req ({count}): {list}',
+            'card.missingCount': 'Missing {count}: {list}',
+            'card.trainingPending': 'Training unverified · {count}',
+            'card.unmarkedTraining': 'No training reqs',
+            'card.details': 'Details',
+            'card.colItem': 'Req',
+            'card.colCurrent': 'Yours',
+            'card.colRequired': 'Required',
+            'card.colAria': '{title}: {value}',
+            'card.moreIssues': '+{count} more, click to expand',
+            'card.groupLabel': 'Group: {name}',
+            'card.unnamedGroup': 'Unnamed Group',
+            'card.noDescription': 'No description',
+            'card.openVideoAria': 'Open reference video',
+            'card.refVideo': 'Video Guide',
+            'card.descriptionAria': 'Operation description',
+            'card.filterStageAria': 'Filter by stage: {label}',
+            'card.cannotFilterStage': 'Cannot apply stage filter',
+            'card.cannotFilterStageDetail': 'Please refresh the page and try again.',
+            'card.popoverSkill': 'Skill {skill}',
+            'card.followed': 'Following',
+
+            // Training fields
+            'training.unknown': 'Unknown',
+            'training.level': 'Level',
+            'training.elite': 'Promotion',
+            'training.elite0': 'E0 ',
+            'training.elite1': 'E1 ',
+            'training.elite2': 'E2 ',
+            'training.eliteUnknown': 'E? ',
+            'training.unpromoted': 'E0',
+            'training.none': 'E0',
+            'training.levelValue': '{elite}Lv.{level}',
+            'training.levelDetail': 'Current {current}, Req {required}',
+            'training.skillLabel': 'S{skill}',
+            'training.skillGeneric': 'Skill',
+            'training.skillIndex': 'Skill Slot',
+            'training.skillIndexMissing': 'Skill slot unset',
+            'training.skillLevel': 'Lv.{level}',
+            'training.m1': 'M1',
+            'training.m2': 'M2',
+            'training.m3': 'M3',
+            'training.skillDetail': '{label}: {current} (Req {required})',
+            'training.module': 'Mod-{type}',
+            'training.potential': 'Pot',
+            'training.unitLevel': '',
+            'training.unitPot': '',
+            'training.unknownData': '{fields} unknown',
+
+            // Import dialog & confirmation
+            'import.jsonNotArray': 'Invalid JSON format: operator list must be an array.',
+            'import.jsonInvalid': 'Invalid JSON syntax. Please check the pasted text or file.',
+            'import.diffSummary': '+{added} added / -{removed} removed / {total} total',
+            'import.noValidData': 'No valid operator data recognized. Please check your JSON/TXT input.',
+            'import.noValidDataTitle': 'No valid operator data',
+            'import.noValidDataDetail': 'Check the file or pasted text and try again.',
+            'import.cancelled': 'Import cancelled. Account data unchanged.',
+            'import.sourcePrefix': 'Source: {source}',
+            'import.sourceDefault': 'Imported data',
+            'import.sourceFile': 'File import',
+            'import.sourcePaste': 'Pasted text',
+            'import.recognitionSummary': 'Recognized {recognized} / Unrecognized {unrecognized}',
+            'import.doneUnrecognized': '{label} imported — review unrecognized entries',
+            'import.doneSuccess': '{label} imported successfully',
+            'import.unrecognizedList': 'Unrecognized: {list}',
+            'import.unrecognizedHint': 'These entries were kept. Check spelling or whether a new/alter operator is missing from MAA OCR.',
+            'import.fileTooLarge': 'File is too large. Choose a smaller JSON/TXT roster file.',
+            'import.failedTitle': 'Import failed',
+            'import.failedStatus': 'Import failed: {message}',
+            'import.readingFile': 'Reading {name}…',
+            'import.defaultFileName': 'import file',
+            'import.cannotReadFile': 'Unable to read file. Please try again.',
+            'import.dialogTitle': 'Import to {label}',
+            'import.dialogSubtitle': 'Verify the target account first. Confirming will replace its roster and training data.',
+            'import.closeAria': 'Close import dialog',
+            'import.pasteLabel': 'Paste Operator Data',
+            'import.pastePlaceholder': 'Paste MAA OperBox JSON export (Global/EN or CN), or one operator name per line',
+            'import.helpText': 'Supports MAA JSON export (matched by char_* ID first, Global & CN compatible) or plain text with one EN/CN operator name per line. Blank lines and # / // comments are ignored.',
+            'import.chooseFile': 'Choose File',
+            'import.importPasted': 'Import Pasted Data',
+            'import.initialStatus': 'Choose a JSON/TXT file or paste operator data above to import.',
+            'import.emptyPaste': 'Please paste JSON content or enter one operator name per line.',
+            'import.emptyPasteTitle': 'Nothing to import',
+            'import.sklandBtnTitle': 'Open Skland in a new tab to import (CN server only)',
+            'import.sklandOpened': 'Opened Skland',
+            'import.sklandTryOpen': 'Attempted to open Skland',
+            'import.sklandOpenedDetail': 'Log in to Skland and use the Better-PRTS-Plus import panel.',
+            'import.sklandFallbackDetail': 'If no tab opened, go to https://www.skland.com/index manually.',
+            'import.confirmTarget': 'Target: {label} (Account {id})',
+            'import.confirmCountChange': 'Current {before} → After import {after} operators',
+            'import.confirmDiff': '+{added} added / -{removed} removed',
+            'import.confirmTrainingCount': 'Training data: {count} / {total} operators',
+            'import.confirmNoTraining': 'No training data included',
+            'import.confirmReplaceNote': 'This will replace this account\'s operator roster and training data.',
+            'import.confirmRemoved': 'Will remove {count} operators: {list}',
+            'import.confirmDecreased': 'Training will decrease for {count} operators: {list}',
+            'import.confirmCleared': 'Training data will be cleared for {count} operators: {list}',
+            'import.confirmDangerNote': 'Verify the target account and data source before overwriting.',
+            'import.confirmDangerTitle': 'Import Will Overwrite Existing Data',
+            'import.confirmPreviewTitle': 'Import Preview',
+            'import.confirmDangerBtn': 'Overwrite & Import',
+            'import.confirmBtn': 'Confirm Import',
+
+            // Backup
+            'backup.exportedToast': 'All settings exported',
+            'backup.exportFailed': 'Failed to export settings',
+            'backup.errSingleRoster': 'This looks like a single-account operator roster. Use "Import Roster" instead.',
+            'backup.errInvalid': 'Not a valid Better-PRTS-Plus full backup file.',
+            'backup.errMismatch': 'Backup format mismatch. Select a full backup exported by Better-PRTS-Plus.',
+            'backup.summaryLead': 'This will overwrite all accounts ({count} in backup), nicknames, settings, and blacklist.',
+            'backup.summarySwitch': 'Active account after restore: {label}',
+            'backup.summaryAccountLine': '{label}: {count} operators',
+            'backup.summaryConfirm': 'Continue restoring backup?',
+            'backup.errPartialRollback': 'Restore failed and some data could not be rolled back. Refresh the page and verify your accounts/settings.',
+            'backup.errSaveFailed': 'Failed to save backup. Existing accounts and settings were kept.',
+            'backup.fileTooLarge': 'Backup file is too large',
+            'backup.fileTooLargeDetail': 'Please choose a backup exported by Better-PRTS-Plus.',
+            'backup.importTitle': 'Import All Settings',
+            'backup.importedToast': 'All settings restored',
+            'backup.importedDetail': 'Switched to {label}.',
+            'backup.importFailed': 'Failed to restore settings',
+
+            // Settings & Panels
+            'settings.floatTitle': 'Script Settings (draggable)',
+            'settings.floatAria': 'Open script settings panel (draggable)',
+            'settings.panelAria': 'Better-PRTS-Plus Settings',
+            'settings.heading': 'Settings',
+            'settings.closeAria': 'Close script settings panel',
+            'settings.collapseAria': 'Collapse {label}',
+            'settings.groupCards': 'Operation Cards',
+            'settings.groupPage': 'Page Enhancements',
+            'settings.groupBlacklist': 'Blacklist',
+            'settings.groupAccounts': 'Accounts & Data',
+            'settings.groupAbout': 'About',
+            'settings.groupDiagnostics': 'Diagnostics',
+            'settings.groupUpdates': 'Script Updates',
+            'settings.aboutVersion': 'Version {version}',
+            'settings.aboutDesc': 'Filter PRTS Plus operations by owned operators and training, with multi-account and UI enhancements.',
+            'settings.aboutCredits': 'Upstream Author: 一只摆烂的42 (ntgmc) · Global/EN Fork: trzeszczu\nLicense: GPL-3.0\nThanks to PRTS Plus for the copilot platform.',
+            'settings.linkHomepage': 'Repository',
+            'settings.linkGuide': 'Guide',
+            'settings.linkIssues': 'Issues',
+            'settings.linkReleases': 'Releases',
+            'settings.reloadNotice': 'Saved — refresh to apply',
+            'settings.reloadNow': 'Refresh Now',
+            'settings.saveError': 'Failed to save "{label}". Previous setting restored.',
+            'settings.blacklistHint': 'Click a username to view their profile anyway. List is stored locally and kept when disabled.',
+            'settings.updatePreviewLabel': 'Update Modal Preview',
+            'settings.activityPreview': 'Simulate Event',
+            'settings.activityPreviewEnd': 'Stop Event Simulation',
+            'settings.activityPreviewHint': 'Normal & EX open immediately, S opens in 1 min. Clicking stages updates the site filter; refresh to stop.',
+            'settings.checkUpdates': 'Check Script Updates',
+            'settings.checkingUpdates': 'Checking…',
+            'settings.accountMgmt': 'Accounts',
+            'settings.addAccount': 'Add Account',
+            'settings.importOps': 'Import Roster',
+            'settings.sklandImport': 'Skland Import',
+            'settings.sklandQuickRefresh': 'Skland Quick Refresh',
+            'settings.exportBackup': 'Export Backup',
+            'settings.importBackup': 'Import Backup',
+            'settings.floatPosSaveFailed': 'Failed to save button position',
+            'settings.floatPosSaveFailedDetail': 'Restored previous position. Try dragging again.',
+
+            // Config labels & option labels
+            'cfg.language': 'Language / 语言',
+            'cfg.language.AUTO': 'Auto',
+            'cfg.language.EN': 'English',
+            'cfg.language.ZH': '中文',
+            'cfg.collapseDescription': 'Collapse descriptions',
+            'cfg.operatorAvatars': 'Operator avatars',
+            'cfg.stageBadge': 'Show stage badge',
+            'cfg.clickStageFilter': 'Click stage to filter',
+            'cfg.showExactTime': 'Show exact upload time',
+            'cfg.markFollowedAuthors': 'Mark followed authors',
+            'cfg.cleanLink': 'Video link button',
+            'cfg.hideVideo': 'Hide video guides',
+            'cfg.hidePrtsBadge': 'Hide PRTS type tag',
+            'cfg.trainingPromptStyle': 'Training badge style',
+            'cfg.trainingPromptStyle.COMPACT': 'Compact',
+            'cfg.trainingPromptStyle.DETAILED': 'Full',
+            'cfg.autoLoadMore': 'Auto-load more on scroll',
+            'cfg.activityShortcuts': 'CN Event stage shortcuts',
+            'cfg.siteRedesign': 'Site layout polish',
+            'cfg.popoverAvatars': 'Group popover avatars',
+            'cfg.hideSidebar': 'Collapse sidebar',
+            'cfg.hideOperatorMatchingSettings': 'Hide native match settings',
+            'cfg.announcementTags': 'Announcement tags',
+            'cfg.blockUsers': 'Enable user blacklist',
+            'cfg.importantUpdatesOnly': 'Important/urgent updates only',
+            'cfg.compatDebug': 'Compat diagnostics',
+
+            // Blacklist
+            'blacklist.defaultUser': 'User {id}',
+            'blacklist.saveFailed': 'Failed to save blacklist',
+            'blacklist.saveFailedDetail': 'Please try again; list unchanged.',
+            'blacklist.blockedToast': 'User blocked',
+            'blacklist.unblockedToast': 'User unblocked',
+            'blacklist.empty': 'Blacklist is empty. Enable to block authors from their profile page.',
+            'blacklist.viewProfileTitle': 'View {name}\'s profile (ID {id})',
+            'blacklist.unblock': 'Unblock',
+            'blacklist.unblockAria': 'Unblock {name}',
+            'blacklist.blockUser': 'Block User',
+            'blacklist.profileHiddenNotice': 'User is blocked. Open from Settings → Blacklist to view their operations.',
+            'blacklist.profileViewingNotice': 'Viewing operations from a blocked user.',
+            'blacklist.detailNotice': 'This operation\'s author is blocked. Open from Settings → Blacklist to view it.',
+            'blacklist.backToList': 'Back to list',
+
+            // Activity shortcuts
+            'activity.previewUnavailable': 'Cannot simulate event',
+            'activity.previewUnavailableDetail': 'Wait for stage list to load and try again.',
+            'activity.previewName': 'Simulated Event · {name}',
+            'activity.panelAria': 'Event Stage Shortcuts',
+            'activity.title': 'Event Stages',
+            'activity.titleCount': 'Event Stages · {count}',
+            'activity.switchAria': 'Switch event',
+            'activity.closeAria': 'Close event stage shortcuts',
+            'activity.closeTitle': 'Re-enable anytime in Settings → Page Enhancements',
+            'activity.closeFailed': 'Failed to close event panel',
+            'activity.closeFailedDetail': 'Panel kept open. Please try again.',
+            'activity.closedToast': 'Event stage shortcuts disabled',
+            'activity.closedDetail': 'Re-enable in Settings → Page Enhancements.',
+            'activity.ongoingCount': 'Active Events ({count})',
+            'activity.untilTime': 'Until {time} (UTC+8)',
+            'activity.kind.NORMAL': 'Normal',
+            'activity.kind.EX': 'EX',
+            'activity.kind.S': 'S',
+            'activity.kind.OTHER': 'Special',
+            'activity.opensAt': 'Opens {time} (UTC+8)',
+            'activity.ended': 'Ended',
+            'activity.open': 'Open',
+            'activity.stageAria': 'Filter stage: {code} {name}',
+            'activity.stageUpcoming': ' · Not open yet',
+            'activity.stageEnded': ' · Ended',
+            'activity.stageUnlisted': ' · Not yet listed on site',
+
+            // Updates & Resources
+            'update.forkManagedTitle': 'Updates managed by userscript manager',
+            'update.forkManagedDetail': 'This is the Global/EN fork. Use Tampermonkey to update from trzeszczu/Better-PRTS-Plus.',
+            'update.level.normal': 'Normal',
+            'update.level.important': 'Important',
+            'update.level.urgent': 'Urgent',
+            'resource.updatingTitle': 'Updating operator & module data…',
+            'resource.updatingDetail': 'Downloading latest resource snapshot.',
+            'resource.updatedTitle': 'Operator data updated',
+            'resource.updatedCacheFailedTitle': 'Data updated (cache save failed)',
+            'resource.updatedDetail': 'Operator and module tables are up to date.',
+            'resource.updatedCacheFailedDetail': 'Updated for this tab; will re-sync on next visit.',
+            'resource.failedTitle': 'Failed to update operator data',
+            'resource.allSourcesUnavailable': 'All resource mirrors are unavailable. Try again later.',
+            'resource.keepExisting': '{detail}\nContinuing with existing data.',
+
+            // Diagnostics & Announcement tags
+            'diag.title': 'Compat Diagnostics',
+            'diag.unrefreshed': 'Not refreshed',
+            'diag.summary': 'Cards {total} · Fiber {fiber} · Fallback {fallback} · No data {noData}',
+            'tag.update': 'Update',
+            'tag.fix': 'Fix',
+            'tag.event': 'Event',
+            'tag.note': 'Notice'
+        }
+    };
+
+    function t(key, params = null) {
+        const lang = getActiveLanguage();
+        const template = (I18N_MESSAGES[lang] && Object.prototype.hasOwnProperty.call(I18N_MESSAGES[lang], key))
+            ? I18N_MESSAGES[lang][key]
+            : (Object.prototype.hasOwnProperty.call(I18N_MESSAGES.zh, key) ? I18N_MESSAGES.zh[key] : key);
+        if (!params) return template;
+        return String(template).replace(/\{(\w+)\}/g, (match, name) =>
+            Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+    }
+
+    function getConfigLabel(key, definition = CONFIG_DEFINITIONS[key]) {
+        const i18nKey = `cfg.${key}`;
+        if (Object.prototype.hasOwnProperty.call(I18N_MESSAGES.zh, i18nKey)) return t(i18nKey);
+        return definition?.label || key;
+    }
+
+    function getConfigOptionLabel(key, value, definition = CONFIG_DEFINITIONS[key]) {
+        const i18nKey = `cfg.${key}.${value}`;
+        if (Object.prototype.hasOwnProperty.call(I18N_MESSAGES.zh, i18nKey)) return t(i18nKey);
+        return definition?.optionLabels?.[value] || value;
+    }
+
+    function getReleaseLevelLabel(level) {
+        const i18nKey = `update.level.${level}`;
+        if (Object.prototype.hasOwnProperty.call(I18N_MESSAGES.zh, i18nKey)) return t(i18nKey);
+        return (typeof RELEASE_LEVELS !== 'undefined' && RELEASE_LEVELS[level]) || level;
+    }
+    // =========================================================================
     //                            MODULE 1: 配置与常量
     // =========================================================================
 
@@ -120,6 +913,7 @@
         hidePrtsBadge: { group: '作业卡片', label: '隐藏 PRTS 类型标签', icon: 'hidePrtsBadge', default: true, reloadOnDisable: true },
         trainingPromptStyle: { group: '作业卡片', label: '练度提示样式', icon: 'trainingPromptStyle', default: 'COMPACT', options: ['COMPACT', 'DETAILED'], optionLabels: { COMPACT: '缩略', DETAILED: '完整' } },
         autoLoadMore: { group: '页面增强', label: '滚动自动加载更多', icon: 'autoLoadMore', default: true },
+        language: { group: '页面增强', label: '界面语言 / Language', icon: 'language', default: 'AUTO', options: ['AUTO', 'EN', 'ZH'], optionLabels: { AUTO: '自动', EN: 'English', ZH: '中文' } },
         activityShortcuts: { group: '页面增强', label: '活动关卡快捷浮窗', icon: 'activityShortcuts', default: true },
         siteRedesign: { group: '页面增强', label: '全站样式优化', icon: 'siteRedesign', default: false },
         popoverAvatars: { group: '页面增强', label: '干员组弹窗头像', icon: 'popoverAvatars', default: true, legacyKey: 'prts_cfg_visuals', alias: 'visuals', reloadOnDisable: true },
@@ -153,8 +947,14 @@
         const stored = GM_getValue(CONFIG_KEY);
         const parsed = typeof stored === 'string' ? safeJsonParse(stored, null) : stored;
         if (isPlainRecord(parsed)) return normalizeConfig(parsed);
+        const defaultActivityShortcuts = typeof detectSiteLanguage === 'function' && detectSiteLanguage() === 'en'
+            ? false
+            : CONFIG_DEFINITIONS.activityShortcuts.default;
         const legacy = Object.fromEntries(Object.entries(CONFIG_DEFINITIONS).map(([key, definition]) => [
-            key, definition.legacyKey ? GM_getValue(definition.legacyKey, definition.default) : definition.default
+            key,
+            key === 'activityShortcuts'
+                ? defaultActivityShortcuts
+                : (definition.legacyKey ? GM_getValue(definition.legacyKey, definition.default) : definition.default)
         ]));
         const config = normalizeConfig(legacy);
         GM_setValue(CONFIG_KEY, JSON.stringify(config));
@@ -247,6 +1047,116 @@
     betterPrtsDebug.getUnknownOperators = getUnknownOperatorReports;
     window.BetterPRTSPlusDebug = betterPrtsDebug;
 
+    // [Global / EN] 干员英文名称与 ID 反向映射（与上游 resources/data.json 解耦，便于合并上游更新）
+    // BEGIN GENERATED EN OPERATOR NAMES
+    const OP_EN_NAME_BY_ID = {"char_002_amiya":"Amiya","char_003_kalts":"Kal'tsit","char_009_12fce":"12F","char_010_chen":"Ch'en","char_017_huang":"Blaze","char_1011_lava2":"Lava the Purgatory","char_1012_skadi2":"Skadi the Corrupting Heart","char_1013_chen2":"Ch'en the Holungday","char_1014_nearl2":"Nearl the Radiant Knight","char_1015_aglna2":"Angelina the Mellow Wish","char_1016_agoat2":"Eyjafjalla the Hvít Aska","char_1019_siege2":"Vina Victoria","char_101_sora":"Sora","char_1020_reed2":"Reed the Flame Shadow","char_1021_kroos2":"Kroos the Keen Glint","char_1022_flwr2":"Perfumer the Distilled","char_1023_ghost2":"Specter the Unchained","char_1024_hbisc2":"Hibiscus the Purifier","char_1026_gvial2":"Gavial the Invincible","char_1027_greyy2":"Greyy the Lightningbearer","char_1028_texas2":"Texas the Omertosa","char_1029_yato2":"Kirin R Yato","char_102_texas":"Texas","char_1030_noirc2":"Rathalos S Noir Corne","char_1031_slent2":"Silence the Paradigmatic","char_1032_excu2":"Executor the Ex Foedere","char_1033_swire2":"Swire the Elegant Wit","char_1034_jesca2":"Jessica the Liberated","char_1035_wisdel":"Wiš'adel","char_1036_fang2":"Fang the Fire-Sharpened","char_1038_whitw2":"Lappland the Decadenza","char_1039_thorn2":"Thorns the Lodestar","char_103_angel":"Exusiai","char_1040_blaze2":"Blaze the Igniting Spark","char_1041_angel2":"Exusiai the New Covenant","char_1042_phatm2":"Tragodia","char_1043_leizi2":"Leizi the Thunderbringer","char_1044_hsgma2":"Hoshiguma the Breacher","char_1045_svash2":"SilverAsh the Reignfrost","char_1046_sbell2":"Pramanix the Prerita","char_1047_halo2":"Astgenne the Lightchaser","char_1048_orchd2":"Violet Mizutsune Orchid","char_1049_catap2":"Zinogre S Catapult","char_1050_chen3":"Ch'en the Dawnstreak","char_1051_headb2":"Zima the Raging Tide","char_1052_kalts2":"Kal'tsit Esperanta","char_106_franka":"Franka","char_107_liskam":"Liskarm","char_108_silent":"Silence","char_109_fmout":"Gitano","char_110_deepcl":"Deepcolor","char_112_siege":"Siege","char_113_cqbw":"W","char_115_headbr":"Zima","char_117_myrrh":"Myrrh","char_118_yuki":"Shirayuki","char_120_hibisc":"Hibiscus","char_121_lava":"Lava","char_122_beagle":"Beagle","char_123_fang":"Fang","char_124_kroos":"Kroos","char_126_shotst":"Meteor","char_127_estell":"Estelle","char_128_plosis":"Ptilopsis","char_129_bluep":"Blue Poison","char_130_doberm":"Dobermann","char_131_flameb":"Flamebringer","char_133_mm":"May","char_134_ifrit":"Ifrit","char_135_halo":"Astgenne","char_136_hsguma":"Hoshiguma","char_137_brownb":"Beehunter","char_140_whitew":"Lappland","char_141_nights":"Haze","char_143_ghost":"Specter","char_144_red":"Projekt Red","char_145_prove":"Provence","char_147_shining":"Shining","char_148_nearl":"Nearl","char_149_scave":"Scavenger","char_1502_crosly":"Crownslayer","char_150_snakek":"Cuora","char_151_myrtle":"Myrtle","char_154_morgan":"Morgan","char_155_tiger":"Indra","char_157_dagda":"Dagda","char_158_milu":"Firewatch","char_159_peacok":"Conviction","char_163_hpsts":"Vulcan","char_164_nightm":"Nightmare","char_166_skfire":"Skyfire","char_171_bldsk":"Warfarin","char_172_svrash":"SilverAsh","char_173_slchan":"Cliffheart","char_174_slbell":"Pramanix","char_179_cgbird":"Nightingale","char_180_amgoat":"Eyjafjalla","char_181_flower":"Perfumer","char_183_skgoat":"Earthspirit","char_185_frncat":"Mousse","char_187_ccheal":"Gavial","char_188_helage":"Hellagur","char_190_clour":"Vermeil","char_192_falco":"Plume","char_193_frostl":"Frostleaf","char_194_leto":"Leto","char_195_glassb":"Istina","char_196_sunbr":"Gummy","char_197_poca":"Rosa","char_198_blackd":"Courier","char_199_yak":"Matterhorn","char_2012_typhon":"Typhon","char_2013_cerber":"Ceobe","char_2014_nian":"Nian","char_2015_dusk":"Dusk","char_201_moeshd":"Croissant","char_2023_ling":"Ling","char_2024_chyue":"Chongyue","char_2025_shu":"Shu","char_2026_yu":"Yu","char_2027_wang":"Wang","char_202_demkni":"Saria","char_204_platnm":"Platinum","char_206_gnosis":"Gnosis","char_208_melan":"Melantha","char_209_ardign":"Cardigan","char_210_stward":"Steward","char_211_adnach":"Adnachiel","char_212_ansel":"Ansel","char_213_mostma":"Mostima","char_214_kafka":"Kafka","char_215_mantic":"Manticore","char_218_cuttle":"Andreana","char_219_meteo":"Meteorite","char_220_grani":"Grani","char_222_bpipe":"Bagpipe","char_225_haak":"Aak","char_226_hmau":"Hung","char_230_savage":"Savage","char_235_jesica":"Jessica","char_236_rope":"Rope","char_237_gravel":"Gravel","char_240_wyvern":"Vanilla","char_241_panda":"FEater","char_242_otter":"Mayer","char_243_waaifu":"Waai Fu","char_245_cello":"Virtuosa","char_248_mgllan":"Magallan","char_249_mlyss":"Muelsyse","char_250_phatom":"Phantom","char_252_bibeak":"Bibeak","char_253_greyy":"Greyy","char_254_vodfox":"Shamare","char_258_podego":"Podenco","char_260_durnar":"Dur-nar","char_261_sddrag":"Reed","char_263_skadi":"Skadi","char_264_f12yin":"Mountain","char_265_sophia":"Whislash","char_271_spikes":"Arene","char_272_strong":"Jaye","char_274_astesi":"Astesia","char_275_breeze":"Breeze","char_277_sqrrel":"Shaw","char_278_orchid":"Orchid","char_279_excu":"Executor","char_281_popka":"Popukar","char_282_catap":"Catapult","char_283_midn":"Midnight","char_284_spot":"Spot","char_285_medic2":"Lancet-2","char_286_cast3":"Castle-3","char_289_gyuki":"Matoimaru","char_290_vigna":"Vigna","char_291_aglina":"Angelina","char_293_thorns":"Thorns","char_294_ayer":"Ayerscarpe","char_297_hamoni":"Harmonie","char_298_susuro":"Sussurro","char_300_phenxi":"Fiammetta","char_301_cutter":"Cutter","char_302_glaze":"Ambriel","char_304_zebra":"Heavyrain","char_306_leizi":"Leizi","char_308_swire":"Swire","char_311_mudrok":"Mudrock","char_322_lmlee":"Lee","char_325_bison":"Bison","char_326_glacus":"Glaucus","char_328_cammou":"Click","char_332_archet":"Archetto","char_333_sidero":"Sideroca","char_336_folivo":"Scene","char_337_utage":"Utage","char_338_iris":"Iris","char_340_shwaz":"Schwarz","char_341_sntlla":"Santalla","char_343_tknogi":"Tsukinogi","char_344_beewax":"Beeswax","char_345_folnic":"Folinic","char_346_aosta":"Aosta","char_347_jaksel":"Jackie","char_348_ceylon":"Ceylon","char_349_chiave":"Chiave","char_350_surtr":"Surtr","char_355_ethan":"Ethan","char_356_broca":"Broca","char_358_lisa":"Suzuran","char_362_saga":"Saga","char_363_toddi":"Toddifons","char_365_aprl":"April","char_366_acdrop":"Aciddrop","char_367_swllow":"GreyThroat","char_369_bena":"Bena","char_373_lionhd":"Leonhardt","char_376_therex":"THRM-EX","char_377_gdglow":"Goldenglow","char_378_asbest":"Asbestos","char_379_sesa":"Sesa","char_381_bubble":"Bubble","char_383_snsant":"Snowsant","char_385_finlpp":"Purestream","char_388_mint":"Mint","char_391_rosmon":"Rosmontis","char_393_toledo":"de Toledo","char_394_hadiya":"Hadiya","char_4000_jnight":"'Justice Knight'","char_4004_pudd":"Pudding","char_4006_melnte":"Melanite","char_4009_irene":"Irene","char_400_weedy":"Weedy","char_4010_etlchi":"Entelechia","char_4011_lessng":"Lessing","char_4013_kjera":"Kjera","char_4014_lunacu":"Lunacub","char_4015_spuria":"Spuria","char_4016_kazema":"Kazemaru","char_4017_puzzle":"Puzzle","char_4019_ncdeer":"Nine-Colored Deer","char_401_elysm":"Elysium","char_4023_rfalcn":"Kestrel","char_4025_aprot2":"Shalem","char_4026_vulpis":"Vulpisfoglia","char_4027_heyak":"Ho'olheyak","char_402_tuye":"Tuye","char_4031_liesel":"Ripresa","char_4032_provs":"Proviso","char_4036_forcer":"Enforcer","char_4037_demetr":"Bellone","char_4039_horn":"Horn","char_4040_rockr":"Rockrock","char_4041_chnut":"Chestnut","char_4042_lumen":"Lumen","char_4043_erato":"Erato","char_4045_heidi":"Heidi","char_4046_ebnhlz":"Ebenholz","char_4047_pianst":"Czerny","char_4048_doroth":"Dorothy","char_4051_akkord":"Akkord","char_4052_surfer":"Surfer","char_4054_malist":"Minimalist","char_4055_bgsnow":"Pozëmka","char_4056_titi":"Titi","char_4058_pepe":"Pepe","char_405_absin":"Absinthe","char_4062_totter":"Totter","char_4063_quartz":"Quartz","char_4064_mlynar":"Młynar","char_4065_judge":"Penance","char_4066_highmo":"Highmore","char_4067_lolxh":"Luo Xiaohei","char_4071_peper":"Paprika","char_4072_ironmn":"Stainless","char_4077_palico":"Terra Research Commission","char_4078_bdhkgt":"Jieyun","char_4079_haini":"Lucilla","char_4080_lin":"Lin","char_4081_warmy":"Warmy","char_4082_qiubai":"Qiubai","char_4083_chimes":"Wind Chimes","char_4087_ines":"Ines","char_4088_hodrer":"Hoederer","char_4091_ulika":"U-Official","char_4093_frston":"Friston-3","char_4098_vvana":"Viviana","char_4100_caper":"Caper","char_4102_threye":"Valarqvin","char_4104_coldst":"Coldshot","char_4105_almond":"Almond","char_4106_bryota":"Bryophyta","char_4107_vrdant":"Verdant","char_4109_baslin":"Bassline","char_4110_delphn":"Delphine","char_4114_harold":"Harold","char_4116_blkkgt":"Degenbrecher","char_4117_ray":"Ray","char_4119_wanqin":"Wanqing","char_411_tomimi":"Tomimi","char_4121_zuole":"Zuo Le","char_4122_grabds":"Grain Buds","char_4123_ela":"Ela","char_4124_iana":"Iana","char_4125_rdoc":"Doc","char_4126_fuze":"Fuze","char_4130_luton":"Lutonada","char_4131_odda":"Odda","char_4132_ascln":"Ascalon","char_4133_logos":"Logos","char_4134_cetsyr":"Civilight Eterna","char_4136_phonor":"PhonoR-0","char_4137_udflow":"Underflow","char_4138_narant":"Narantuya","char_4139_papyrs":"Papyrus","char_4140_lasher":"Sand Reckoner","char_4141_marcil":"Marcille","char_4142_laios":"Laios","char_4143_sensi":"Senshi","char_4144_chilc":"Chilchuck","char_4145_ulpia":"Ulpianus","char_4146_nymph":"Nymph","char_4147_mitm":"Mitm","char_4148_philae":"Philae","char_4151_tinman":"Tin Man","char_4152_morphs":"Morpheus","char_4155_talr":"Figurino","char_415_flint":"Flint","char_4162_cathy":"Catherine","char_4163_rosesa":"Rose Salt","char_4164_tecno":"Tecno","char_4165_ctrail":"Contrail","char_4166_varkis":"Varkáris","char_4169_caledo":"Caleido","char_416_zumama":"Eunectes","char_4170_hdbell":"Herdbells","char_4171_wulfen":"Wulfenite","char_4172_xingzh":"Xingzhu","char_4173_nowell":"Nowell","char_4177_brigid":"Brigid","char_4178_alanna":"Alanna","char_4179_monstr":"Mon3tr","char_4182_oblvns":"Sakiko Togawa","char_4183_mortis":"Mutsumi Wakaba","char_4184_dolris":"Uika Misumi","char_4185_amoris":"Nyamu Yūtenji","char_4186_tmoris":"Umiri Yahata","char_4187_graceb":"Gracebearer","char_4188_confes":"CONFESS-47","char_4191_tippi":"Tippi","char_4193_lemuen":"Lemuen","char_4194_rmixer":"Sankta Miksaparato","char_4195_radian":"Raidian","char_4196_reckpr":"Record Keeper","char_4198_christ":"Miss.Christine","char_4199_makiri":"Matsukiri","char_4202_haruka":"Haruka","char_4203_kichi":"Kichisei","char_4204_mantra":"Mantra","char_4207_branch":"Vetochki","char_4208_wintim":"Snegurochka","char_420_flamtl":"Flametail","char_4211_snhunt":"Snow Hunter","char_4212_nasti":"Nasti","char_4213_skybx":"Skybox","char_4214_cairn":"Cairn","char_4215_buddy":"Rhodes Island Recon","char_4217_makoto":"Makoto Yuki","char_4218_aigis":"Aegis","char_4219_yukari":"Yukari Takeba","char_421_crow":"La Pluma","char_4220_kormr":"Koromaru","char_4221_ju":"Ju","char_4222_taraxa":"Taraxacum","char_4223_botany":"Botani","char_4224_turdus":"Ukusik","char_4225_tanya":"Crackborne","char_4226_veen":"Viy","char_4227_gallus":"GALLUS²","char_4228_closur":"Closure","char_4229_aphris":"Aphrissa","char_422_aurora":"Aurora","char_4230_mcnist":"Mechanist","char_4231_clemnt":"Clementia","char_4232_hbound":"Homebound","char_4234_pedro":"Pedro","char_4235_thumpy":"Thumpy","char_4236_tmslot":"Timeslot","char_4237_jcinta":"Jacinta","char_423_blemsh":"Blemishine","char_4240_roland":"Roland","char_4241_renatu":"Renature","char_4244_tocka":"Тоска","char_4245_alga":"Ольга","char_4246_dminon":"Территория","char_4247_oxi":"Talulah","char_426_billro":"Carnelian","char_427_vigil":"Vigil","char_430_fartth":"Fartooth","char_431_ashlok":"Ashlock","char_433_windft":"Windflit","char_436_whispr":"Whisperain","char_437_mizuki":"Mizuki","char_440_pinecn":"Pinecone","char_445_wscoot":"Windscoot","char_446_aroma":"Aroma","char_449_glider":"Honeyberry","char_450_necras":"Necrass","char_451_robin":"Robin","char_452_bstalk":"Beanstalk","char_455_nothin":"Mr. Nothing","char_456_ash":"Ash","char_457_blitz":"Blitz","char_458_rfrost":"Frost","char_459_tachak":"Tachanka","char_464_cement":"Cement","char_466_qanik":"Qanipalaat","char_469_indigo":"Indigo","char_472_pasngr":"Passenger","char_473_mberry":"Mulberry","char_474_glady":"Gladiia","char_475_akafyu":"Akafuyu","char_476_blkngt":"Blacknight","char_478_kirara":"Kirara","char_479_sleach":"Saileach","char_484_robrta":"Roberta","char_485_pallas":"Pallas","char_486_takila":"Tequila","char_487_bobb":"Bobbing","char_488_buildr":"Poncirus","char_489_serum":"Corroserum","char_491_humus":"Humus","char_492_quercu":"Quercus","char_493_firwhl":"Firewhistle","char_494_vendla":"Vendela","char_496_wildmn":"Wild Mane","char_497_ctable":"Cantabile","char_498_inside":"Insider","char_499_kaitou":"Diamante","char_500_noirc":"Noir Corne","char_501_durin":"Durin","char_502_nblade":"Yato","char_503_rang":"Rangers","char_618_acrbot":"Rage Ironhide"};
+    // END GENERATED EN OPERATOR NAMES
+
+    // 职业升变形态 ID 映射到 prts.plus 使用的规范干员 ID
+    const OPERATOR_ID_ALIASES = Object.freeze({
+        char_1001_amiya2: 'char_002_amiya',
+        char_1037_amiya3: 'char_002_amiya'
+    });
+
+    const OP_ID_TO_NAME = Object.create(null);
+    const OP_EN_TO_ID = Object.create(null);
+
+    function normalizeEnglishOperatorKey(value) {
+        if (typeof value !== 'string') return '';
+        return value
+            .trim()
+            .replace(/[łŁ]/g, 'l')
+            .replace(/[øØ]/g, 'o')
+            .replace(/ß/g, 'ss')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[\u2018\u2019\u0060]/g, "'")
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+    }
+
+    function rebuildOperatorReverseMaps() {
+        Object.keys(OP_ID_TO_NAME).forEach(id => delete OP_ID_TO_NAME[id]);
+        Object.entries(OP_ID_MAP).forEach(([name, id]) => {
+            OP_ID_TO_NAME[id] = name;
+        });
+    }
+
+    rebuildOperatorReverseMaps();
+
+    Object.entries(OP_EN_NAME_BY_ID).forEach(([id, enName]) => {
+        const key = normalizeEnglishOperatorKey(enName);
+        if (key) OP_EN_TO_ID[key] = id;
+    });
+    ['amiya (guard)', 'amiya (medic)', 'guard amiya', 'medic amiya', 'amiya guard', 'amiya medic'].forEach(alias => {
+        OP_EN_TO_ID[alias] = 'char_002_amiya';
+    });
+
+    function resolveOperatorCnNameById(id) {
+        if (typeof id !== 'string') return '';
+        const trimmed = id.trim();
+        if (!trimmed) return '';
+        const canonicalId = OPERATOR_ID_ALIASES[trimmed] || trimmed;
+        return OP_ID_TO_NAME[canonicalId] || '';
+    }
+
+    function resolveOperatorCnNameByText(name) {
+        if (typeof name !== 'string') return '';
+        const trimmed = name.trim();
+        if (!trimmed) return '';
+        if (Object.prototype.hasOwnProperty.call(OP_ID_MAP, trimmed)) return trimmed;
+        const id = OP_EN_TO_ID[normalizeEnglishOperatorKey(trimmed)];
+        return id ? (OP_ID_TO_NAME[id] || '') : '';
+    }
+
+    function resolveOperatorIdByText(name) {
+        if (typeof name !== 'string') return '';
+        const trimmed = name.trim();
+        if (!trimmed) return '';
+        if (Object.prototype.hasOwnProperty.call(OP_ID_MAP, trimmed)) return OP_ID_MAP[trimmed];
+        const id = OP_EN_TO_ID[normalizeEnglishOperatorKey(trimmed)];
+        return id && OP_ID_TO_NAME[id] ? id : '';
+    }
+
+    function parseOperatorTagText(rawText) {
+        const cleanText = String(rawText || '').trim().replace(/^\[|\]$/g, '').trim();
+        if (!cleanText) return { nameKey: '', extraInfo: '', id: '', cnName: '' };
+
+        const directId = resolveOperatorIdByText(cleanText);
+        if (directId) {
+            return { nameKey: cleanText, extraInfo: '', id: directId, cnName: OP_ID_TO_NAME[directId] || cleanText };
+        }
+
+        // 兼容英文多词干员名后接技能编号（如 "Eyjafjalla the Hvít Aska 3"）
+        const trailingSkill = cleanText.match(/^(.+?)\s+(\d+)$/);
+        if (trailingSkill) {
+            const candidate = trailingSkill[1].trim();
+            const candidateId = resolveOperatorIdByText(candidate);
+            if (candidateId) {
+                return { nameKey: candidate, extraInfo: trailingSkill[2], id: candidateId, cnName: OP_ID_TO_NAME[candidateId] || candidate };
+            }
+        }
+
+        const parts = cleanText.split(/\s+/);
+        const firstPart = parts[0];
+        const firstId = resolveOperatorIdByText(firstPart);
+        if (firstId) {
+            return { nameKey: firstPart, extraInfo: parts.slice(1).join(' '), id: firstId, cnName: OP_ID_TO_NAME[firstId] || firstPart };
+        }
+
+        if (trailingSkill) {
+            return { nameKey: trailingSkill[1].trim(), extraInfo: trailingSkill[2], id: '', cnName: '' };
+        }
+        return { nameKey: firstPart, extraInfo: parts[1] || '', id: '', cnName: '' };
+    }
+
+    function getOperatorDisplayName(cnName) {
+        if (typeof cnName !== 'string') return String(cnName || '');
+        if (typeof isEnglishLocale !== 'function' || !isEnglishLocale()) return cnName;
+        if (cnName.startsWith('[') && cnName.endsWith(']')) return cnName;
+        const id = OP_ID_MAP[cnName];
+        return (id && OP_EN_NAME_BY_ID[id]) || cnName;
+    }
 // Generated from the Arknights game uniequip_table.json by tool/update-operator-data.ps1.
 // Branch order follows uniequip_002/003/004 IDs, not the displayed module order.
 // Resource version covers both operator and module snapshots.
@@ -356,6 +1266,7 @@ Object.entries({
         validateResourceData(data);
         Object.keys(OP_ID_MAP).forEach(name => delete OP_ID_MAP[name]);
         data.operators.forEach(op => { OP_ID_MAP[op.name] = op.id; });
+        if (typeof rebuildOperatorReverseMaps === 'function') rebuildOperatorReverseMaps();
         Object.keys(OP_MODULE_TYPES).forEach(id => delete OP_MODULE_TYPES[id]);
         Object.assign(OP_MODULE_TYPES, data.moduleTypes);
         resourceVersion = data.resourceVersion;
@@ -375,7 +1286,13 @@ Object.entries({
     function updateResources() {
         if (resourceUpdatePending) return resourceUpdatePending;
         if (Date.now() - resourceCheckedAt < RESOURCE_CHECK_INTERVAL_MS) return Promise.resolve(false);
-        const updateToast = showPrtsToast('正在更新干员与模组数据…', 'loading', '正在下载数据，请稍候。', 0);
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
+        const updateToast = showPrtsToast(
+            tr('resource.updatingTitle', '正在更新干员与模组数据…'),
+            'loading',
+            tr('resource.updatingDetail', '正在下载数据，请稍候。'),
+            0
+        );
         resourceUpdatePending = downloadFirstValidJson(RESOURCE_URLS, validateResourceData, 2 * 1024 * 1024).then(data => {
             applyResourceData(data);
             resourceCheckedAt = Date.now();
@@ -387,13 +1304,22 @@ Object.entries({
                 console.warn('[Better PRTS] 资源缓存保存失败，本页已更新', error);
             }
             if (isPrtsHost()) refreshResourceViews();
-            updateToast(cacheSaved ? '数据更新成功' : '数据已更新，缓存保存失败', cacheSaved ? 'success' : 'warning',
-                cacheSaved ? '干员与模组数据已更新。' : '本页已使用最新数据，下次打开页面将重新同步。');
+            updateToast(
+                cacheSaved ? tr('resource.updatedTitle', '数据更新成功') : tr('resource.updatedCacheFailedTitle', '数据已更新，缓存保存失败'),
+                cacheSaved ? 'success' : 'warning',
+                cacheSaved ? tr('resource.updatedDetail', '干员与模组数据已更新。') : tr('resource.updatedCacheFailedDetail', '本页已使用最新数据，下次打开页面将重新同步。')
+            );
             return true;
         }).catch(error => {
             console.warn('[Better PRTS] 资源更新失败，继续使用已有资源', error);
-            const detail = error instanceof AggregateError ? '所有资源下载源均不可用，请稍后重试。' : error.message || '请稍后重试。';
-            updateToast('干员与模组数据更新失败', 'error', `${detail}\n继续使用已有数据。`);
+            const detail = error instanceof AggregateError
+                ? tr('resource.allSourcesUnavailable', '所有资源下载源均不可用，请稍后重试。')
+                : error.message || tr('common.retryLater', '请稍后重试。');
+            updateToast(
+                tr('resource.failedTitle', '干员与模组数据更新失败'),
+                'error',
+                tr('resource.keepExisting', `${detail}\n继续使用已有数据。`, { detail })
+            );
             return false;
         }).finally(() => {
             resourceUpdatePending = null;
@@ -643,7 +1569,10 @@ Object.entries({
     function getAccountLabel(id) {
         const accountId = normalizeAccountId(id);
         const meta = accountMeta && accountMeta[accountId];
-        return meta?.label || getDefaultAccountLabel(accountId);
+        if (!meta || meta.labelSource === 'default' || meta.label === getDefaultAccountLabel(accountId)) {
+            return typeof t === 'function' ? t('account.defaultLabel', { id: accountId }) : getDefaultAccountLabel(accountId);
+        }
+        return meta.label || getDefaultAccountLabel(accountId);
     }
 
     function getAccountOperatorCount(id) {
@@ -660,19 +1589,55 @@ Object.entries({
         return true;
     }
 
+    function resolveImportedOperatorName(op) {
+        if (!op || typeof op !== 'object') return '';
+        const byId = typeof resolveOperatorCnNameById === 'function' ? resolveOperatorCnNameById(op.id) : '';
+        if (byId) return byId;
+        const rawName = normalizeOperatorName(op.name);
+        if (rawName) {
+            const byName = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(rawName) : '';
+            return byName || rawName;
+        }
+        return normalizeOperatorName(op.id);
+    }
+
+    function mergeOperatorTraining(existing, incoming) {
+        if (!existing || !Object.keys(existing).length) return incoming;
+        if (!incoming || !Object.keys(incoming).length) return existing;
+        const merged = { ...existing };
+        if (Number.isInteger(incoming.elite) && (!Number.isInteger(merged.elite) || incoming.elite > merged.elite)) {
+            merged.elite = incoming.elite;
+            if (Number.isInteger(incoming.level)) merged.level = incoming.level;
+        } else if (Number.isInteger(incoming.level)) {
+            if (!Number.isInteger(merged.level) ||
+                ((!Number.isInteger(incoming.elite) || incoming.elite === merged.elite) && incoming.level > merged.level)) {
+                merged.level = incoming.level;
+            }
+        }
+        for (const [key, value] of Object.entries(incoming)) {
+            if (key === 'elite' || key === 'level') continue;
+            if (!Number.isInteger(merged[key]) || value > merged[key]) merged[key] = value;
+        }
+        return merged;
+    }
+
     function parseOperatorNamesFromJson(json) {
-        if (!Array.isArray(json)) throw new Error('JSON 数据格式错误：干员名单必须是数组。');
+        if (!Array.isArray(json)) throw new Error(t('import.jsonNotArray'));
         if (json.length === 0) return [];
 
         if (typeof json[0] === 'string') {
-            return sanitizeOperatorNames(json);
+            return sanitizeOperatorNames(json.map(item => {
+                const normalized = normalizeOperatorName(item);
+                const resolved = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(normalized) : '';
+                return resolved || normalized;
+            }));
         }
 
-        if (typeof json[0] === 'object' && json[0] !== null && 'name' in json[0]) {
+        if (typeof json[0] === 'object' && json[0] !== null && ('id' in json[0] || 'name' in json[0])) {
             return sanitizeOperatorNames(
                 json
                     .filter(isOwnedOperatorRecord)
-                    .map(op => normalizeOperatorName(op?.name))
+                    .map(resolveImportedOperatorName)
             );
         }
 
@@ -686,6 +1651,10 @@ Object.entries({
                 .split(/\r?\n/)
                 .map(line => line.trim())
                 .filter(line => line && !line.startsWith('#') && !line.startsWith('//'))
+                .map(line => {
+                    const resolved = typeof resolveOperatorCnNameByText === 'function' ? resolveOperatorCnNameByText(line) : '';
+                    return resolved || line;
+                })
         );
     }
 
@@ -694,7 +1663,7 @@ Object.entries({
         const records = safeJsonParse(text, undefined);
         if (records === undefined) {
             if (/^[\[{]/.test(text.replace(/^\uFEFF/, '').trimStart()) || /\.json$/i.test(fileName)) {
-                throw new Error('JSON 格式错误，请检查内容是否完整、语法是否正确。');
+                throw new Error(t('import.jsonInvalid'));
             }
             return { names: parseOperatorNamesFromText(text), training: {} };
         }
@@ -703,10 +1672,14 @@ Object.entries({
         const training = {};
         records.forEach(op => {
             if (!isOwnedOperatorRecord(op)) return;
-            const name = normalizeOperatorName(op?.name);
+            const name = resolveImportedOperatorName(op);
             if (!importedNames.has(name)) return;
+            const nextTraining = normalizeOperatorTraining(op);
+            const merged = Object.prototype.hasOwnProperty.call(training, name)
+                ? mergeOperatorTraining(training[name], nextTraining)
+                : nextTraining;
             Object.defineProperty(training, name, {
-                value: normalizeOperatorTraining(op), enumerable: true, configurable: true
+                value: merged, enumerable: true, configurable: true
             });
         });
         return { names, training };
@@ -862,7 +1835,7 @@ Object.entries({
     function requireAccount(state, accountId) {
         const id = normalizeAccountId(accountId);
         if (id !== Number(accountId) || !Object.prototype.hasOwnProperty.call(state.accountsData, id)) {
-            throw new Error('目标账号已删除，请重新选择账号。');
+            throw new Error(t('account.errDeleted'));
         }
         return id;
     }
@@ -870,7 +1843,7 @@ Object.entries({
     function createAddedAccountState(state, rawLabel) {
         const next = createAccountState(state);
         const id = next.nextAccountId;
-        if (!Number.isSafeInteger(id + 1)) throw new Error('无法继续添加账号。');
+        if (!Number.isSafeInteger(id + 1)) throw new Error(t('account.errCannotAdd'));
         next.nextAccountId = id + 1;
         next.accountsData[id] = [];
         next.activeAccountId = id;
@@ -880,7 +1853,7 @@ Object.entries({
     function createRemovedAccountState(state, accountId) {
         const next = createAccountState(state);
         const id = requireAccount(next, accountId);
-        if (getAccountIds(next.accountsData).length <= 1) throw new Error('至少需要保留一个账号。');
+        if (getAccountIds(next.accountsData).length <= 1) throw new Error(t('account.errMinOne'));
         delete next.accountsData[id];
         delete next.accountsTraining[id];
         delete next.accountMeta[id];
@@ -2060,16 +3033,14 @@ Object.entries({
             if (tag.style.display === 'none') return;
 
             const text = tag.querySelector('.prts-op-img')?.alt || tag.innerText.trim();
-            if (!text || ['普通', '突袭', 'Beta'].includes(text) || text.includes('活动关卡') ||
+            if (!text || ['普通', '突袭', 'Normal', 'Challenge', 'Beta'].includes(text) || text.includes('活动关卡') ||
                 text.includes('|') || text.includes('更新') || text.includes('作者')) return;
 
-            let name = text.split(/\s+/)[0];
-            const isGroup = /^\[.*\]$/.test(name) || tag.classList.contains('prts-op-text');
-            name = name.replace(/^\[|\]$/g, '');
-
-            if (!name) return;
-
+            const trimmed = text.trim();
+            const isGroup = /^\[.*\]$/.test(trimmed) || tag.classList.contains('prts-op-text');
             if (isGroup) {
+                const groupName = trimmed.replace(/^\[|\]$/g, '').split(/\s+/)[0];
+                if (!groupName) return;
                 // 尝试获取悬浮窗组件内部的文本内容
                 const targetNode = tag.closest(BP_SELECTORS.popoverTarget);
                 let groupCandidates = [];
@@ -2077,11 +3048,17 @@ Object.entries({
                     const popoverText = extractPopoverContentFromFiber(targetNode);
                     // 格式化文本 "-> 塞雷娅, 临光" -> ["塞雷娅", "临光"]
                     const cleanStr = popoverText.replace(/^->\s*/, '');
-                    const names = cleanStr.split(/[,，]\s*/).map(s => s.split(/\s+/)[0]).filter(Boolean);
+                    const names = cleanStr.split(/[,，]\s*/).map(entry => {
+                        const parsed = typeof parseOperatorTagText === 'function' ? parseOperatorTagText(entry) : null;
+                        return parsed?.cnName || parsed?.nameKey || entry.split(/\s+/)[0];
+                    }).filter(Boolean);
                     groupCandidates = names.map(n => ({ name: n }));
                 }
-                requiredGroups.push({ name: name, opers: groupCandidates });
+                requiredGroups.push({ name: groupName, opers: groupCandidates });
             } else {
+                const parsed = typeof parseOperatorTagText === 'function' ? parseOperatorTagText(trimmed) : null;
+                const name = parsed?.cnName || parsed?.nameKey || trimmed.split(/\s+/)[0];
+                if (!name) return;
                 requiredOps.push({ name });
             }
         });
@@ -2220,14 +3197,17 @@ Object.entries({
             followedAuthorIds.has(String(authorId)) && !isFollowingOnlyList(card);
         cardInner.classList.toggle('prts-followed-card', followed);
         const existing = cardInner.querySelector('.prts-followed-badge');
+        const badgeText = typeof t === 'function' ? t('card.followed') : '已关注';
         if (!followed) {
             existing?.remove();
         } else if (!existing || existing.previousElementSibling !== author) {
             existing?.remove();
             const badge = document.createElement('span');
             badge.className = 'prts-followed-badge';
-            badge.textContent = '已关注';
+            badge.textContent = badgeText;
             author.after(badge);
+        } else if (existing.textContent !== badgeText) {
+            existing.textContent = badgeText;
         }
     }
     function normalizeBlockedUsers(value) {
@@ -2259,13 +3239,13 @@ Object.entries({
             saveConfig();
         } catch {
             CONFIG.blockedUsers = previous;
-            showPrtsToast('黑名单保存失败', 'error', '请重试，当前名单未更改。');
+            showPrtsToast(t('blacklist.saveFailed'), 'error', t('blacklist.saveFailedDetail'));
             return;
         }
         syncBlockedAuthors();
         if (fromProfile) document.querySelector('#prts-profile-block-controls button')?.focus({ preventScroll: true });
         requestFilterUpdate();
-        showPrtsToast(blocked ? '已拉黑该用户' : '已解除拉黑', 'success');
+        showPrtsToast(t(blocked ? 'blacklist.blockedToast' : 'blacklist.unblockedToast'), 'success');
     }
 
     function syncBlockedAuthorCard(cardInner, operation) {
@@ -2283,14 +3263,15 @@ Object.entries({
     function renderBlockedUsers() {
         const list = document.getElementById('prts-blacklist-list');
         if (!list) return;
-        const signature = JSON.stringify(CONFIG.blockedUsers);
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, CONFIG.blockedUsers]);
         if (list.dataset.users === signature) return;
         const hadFocus = list.contains(document.activeElement);
         list.replaceChildren();
         if (!CONFIG.blockedUsers.length) {
             const empty = document.createElement('p');
             empty.className = 'prts-about-description';
-            empty.textContent = '黑名单为空。开启后，可在用户个人主页拉黑。';
+            empty.textContent = t('blacklist.empty');
             list.appendChild(empty);
         }
         for (const user of CONFIG.blockedUsers) {
@@ -2300,14 +3281,14 @@ Object.entries({
             link.className = 'prts-blacklist-user';
             link.href = `/profile/${user.id}?prts_blacklist=${user.id}`;
             link.textContent = user.name;
-            link.title = `查看 ${user.name} 的主页（ID ${user.id}）`;
+            link.title = t('blacklist.viewProfileTitle', { name: user.name, id: user.id });
             const id = document.createElement('span');
             id.className = 'prts-blacklist-id';
             id.textContent = `ID ${user.id}`;
             link.appendChild(id);
             row.appendChild(link);
             row.appendChild(createPrtsButton({
-                text: '解除拉黑', ariaLabel: `解除拉黑 ${user.name}`,
+                text: t('blacklist.unblock'), ariaLabel: t('blacklist.unblockAria', { name: user.name }),
                 onClick: () => setAuthorBlocked(user.id, user.name, false)
             }));
             list.appendChild(row);
@@ -2334,18 +3315,19 @@ Object.entries({
         const blocked = CONFIG.blockedUsers.some(user => user.id === profileId);
         const hidden = isBlockedAuthorHidden(profileId);
         const name = heading.textContent.trim();
-        const signature = JSON.stringify([profileId, name, blocked, hidden]);
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, profileId, name, blocked, hidden]);
         if (controls.dataset.user === signature) return;
         controls.replaceChildren();
         const blueprint = profileCard.classList.contains('bp6-card') ? 'bp6' : 'bp4';
         controls.appendChild(createPrtsButton({
             className: `${blueprint}-button ${blueprint}-fill ${blueprint}-minimal`,
-            icon: 'blockUsers', text: blocked ? '解除拉黑' : '拉黑此用户',
+            icon: 'blockUsers', text: t(blocked ? 'blacklist.unblock' : 'blacklist.blockUser'),
             onClick: () => setAuthorBlocked(profileId, name, !blocked)
         }));
         if (blocked) {
             const notice = document.createElement('span');
-            notice.textContent = hidden ? '已拉黑该用户。请从悬浮球 → 黑名单进入主页查看作业。' : '正在查看黑名单用户的作业。';
+            notice.textContent = t(hidden ? 'blacklist.profileHiddenNotice' : 'blacklist.profileViewingNotice');
             controls.appendChild(notice);
         }
         controls.dataset.user = signature;
@@ -2365,14 +3347,14 @@ Object.entries({
                 notice = document.createElement('p');
                 notice.className = 'prts-blocked-detail-notice';
                 notice.setAttribute('role', 'status');
-                notice.textContent = '此作业的作者已被拉黑。请从悬浮球 → 黑名单进入该用户主页查看作业。';
+                notice.textContent = t('blacklist.detailNotice');
                 const query = new URLSearchParams(window.location.search);
                 query.delete('op');
                 query.delete('opset');
                 const back = document.createElement('a');
                 back.className = 'prts-btn';
                 back.href = `${window.location.pathname}${query.size ? `?${query}` : ''}`;
-                back.textContent = '返回列表';
+                back.textContent = t('blacklist.backToList');
                 notice.appendChild(back);
                 drawer.appendChild(notice);
             }
@@ -4156,6 +5138,7 @@ Object.entries({
         expandSubmenu: 'M5.5 2 4.4 3.1 9.3 8l-4.9 4.9L5.5 14l6-6Z',
         playVideo: 'M1 2h14v12H1Zm1.5 1.5v9h11v-9ZM6 5l5 3-5 3Z',
         externalSource: 'M8 1h7v7h-1.5V3.6L7.1 10 6 8.9l6.4-6.4H8ZM1 4h5v1.5H2.5v8h8V10H12v5H1Z',
+        language: 'M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.5c-.8 0-1.7 1.3-2 3.2h4c-.3-1.9-1.2-3.2-2-3.2Zm-3.4.9A5.5 5.5 0 0 0 2.7 5.7h1.9c.2-1 .5-1.8.9-2.3Zm6.8 0c.4.5.7 1.3.9 2.3h1.9a5.5 5.5 0 0 0-1.9-2.3ZM2.5 7.2c-.1.5-.1 1.1 0 1.6h2c-.1-.5-.1-1.1 0-1.6Zm3.4 0c-.1.5-.1 1.1 0 1.6h4.2c.1-.5.1-1.1 0-1.6Zm5.6 0c.1.5.1 1.1 0 1.6h2c.1-.5.1-1.1 0-1.6Zm-8.8 3.1a5.5 5.5 0 0 0 1.9 2.3c-.4-.5-.7-1.3-.9-2.3Zm3.3 0c.3 1.9 1.2 3.2 2 3.2s1.7-1.3 2-3.2Zm5.4 0c-.2 1-.5 1.8-.9 2.3a5.5 5.5 0 0 0 1.9-2.3Z',
         settings: 'M6.5 1h3l.5 2 1.8.8 1.8-.9 1.5 2.6-1.7 1.2v2.6l1.7 1.2-1.5 2.6-1.8-.9-1.8.8-.5 2h-3L6 13l-1.8-.8-1.8.9L.9 10.5l1.7-1.2V6.7L.9 5.5l1.5-2.6 1.8.9L6 3ZM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'
     };
 
@@ -4334,24 +5317,32 @@ Object.entries({
     }
 
     function createAccountSelect(id, selectedId, onChange) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         let select = document.getElementById(id);
         if (select?.tagName !== 'SELECT') {
             select?.remove();
             select = document.createElement('select');
             select.id = id;
             select.className = 'prts-account-select';
-            select.setAttribute('aria-label', id === 'btn-account' ? '切换当前账号' : '选择导入目标账号');
+            select.setAttribute('aria-label', id === 'btn-account'
+                ? tr('account.selectSwitchAria', '切换当前账号')
+                : tr('account.selectImportAria', '选择导入目标账号'));
         }
         const ids = getAccountIds();
-        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId),
-            id === 'btn-account' ? getAccountOperatorCount(accountId) : null]));
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, ids.map(accountId => [accountId, getAccountLabel(accountId),
+            id === 'btn-account' ? getAccountOperatorCount(accountId) : null])]);
         if (select.dataset.accounts !== signature) {
             select.replaceChildren(...ids.map(accountId => {
                 const option = document.createElement('option');
                 option.value = String(accountId);
                 const label = getAccountLabel(accountId);
-                const name = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
-                option.textContent = id === 'btn-account' ? `${name} · ${getAccountOperatorCount(accountId)} 人` : name;
+                const defaultLabel = tr('account.defaultLabel', getDefaultAccountLabel(accountId), { id: accountId });
+                const isDefault = label === getDefaultAccountLabel(accountId) || label === defaultLabel;
+                const name = isDefault ? label : tr('account.selectNamedFormat', `${label}（账号 ${accountId}）`, { label, id: accountId });
+                option.textContent = id === 'btn-account'
+                    ? tr('account.countChip', `${name} · ${getAccountOperatorCount(accountId)} 人`, { label: name, count: getAccountOperatorCount(accountId) })
+                    : name;
                 return option;
             }));
             select.dataset.accounts = signature;
@@ -4423,8 +5414,8 @@ Object.entries({
     function showPrtsModal({
         title,
         message,
-        confirmText = '确定',
-        cancelText = '取消',
+        confirmText = typeof t === 'function' ? t('common.ok') : '确定',
+        cancelText = typeof t === 'function' ? t('common.cancel') : '取消',
         cancelValue = null,
         extraAction = null,
         tone = '',
@@ -4456,7 +5447,7 @@ Object.entries({
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button';
             closeBtn.className = 'prts-import-close';
-            closeBtn.setAttribute('aria-label', '关闭窗口');
+            closeBtn.setAttribute('aria-label', typeof t === 'function' ? t('common.closeWindow') : '关闭窗口');
             closeBtn.appendChild(createPrtsIcon('close'));
 
             head.appendChild(titleEl);
@@ -4835,6 +5826,16 @@ Object.entries({
     betterPrtsDebug.previewScriptUpdate = previewScriptUpdate;
 
     function checkScriptUpdates(manual = false) {
+        if (typeof FORK_UPDATES_MANAGED_BY_USERSCRIPT_MANAGER !== 'undefined' && FORK_UPDATES_MANAGED_BY_USERSCRIPT_MANAGER) {
+            if (manual) {
+                showPrtsToast(
+                    typeof t === 'function' ? t('update.forkManagedTitle') : '脚本更新由脚本管理器接管',
+                    'info',
+                    typeof t === 'function' ? t('update.forkManagedDetail') : '当前为 Global/EN 分支，请通过 Tampermonkey 检查 trzeszczu/Better-PRTS-Plus 更新。'
+                );
+            }
+            return Promise.resolve(false);
+        }
         if (manual) scriptUpdateManual = true;
         if (scriptUpdatePending) return scriptUpdatePending;
         if (!manual && !scriptUpdateManifest && Date.now() - scriptUpdateAttemptedAt < 5 * 60 * 1000) return Promise.resolve(false);
@@ -4871,7 +5872,7 @@ Object.entries({
                     .map(op => op.name);
                 return {
                     index,
-                    name: group.name || '未命名干员组',
+                    name: group.name || (typeof t === 'function' ? t('card.unnamedGroup') : '未命名干员组'),
                     candidates,
                     total: allowedNames.length
                 };
@@ -4983,44 +5984,56 @@ Object.entries({
         const details = [];
         const unknown = [];
         const issues = [];
+        const tr = (key, params) => t(key, params);
         const addIssue = (label, current, required, status = 'low') => {
             issues.push({ label, current, required, status });
         };
-        const check = (label, required, actual) => {
+        const unknownText = tr('training.unknown');
+        const levelLabel = tr('training.level');
+        const eliteLabel = tr('training.elite');
+        const potLabel = tr('training.potential');
+        const check = (label, required, actual, isPot = false) => {
             if (!Number.isInteger(required) || required < 0) return;
-            const unit = label === '潜能' ? '潜' : '级';
+            const unit = isPot ? tr('training.unitPot') : tr('training.unitLevel');
             if (!Number.isInteger(actual)) {
                 unknown.push(label);
-                addIssue(label, '未知', `${required}${unit}`, 'unknown');
+                addIssue(label, unknownText, `${required}${unit}`, 'unknown');
             } else if (actual < required) {
                 details.push(`${label} ${actual}/${required}`);
                 addIssue(label, `${actual}${unit}`, `${required}${unit}`);
             }
         };
-        const eliteText = elite => ['', '精一', '精二'][elite] ?? '精英化未知';
+        const eliteText = elite => [tr('training.elite0'), tr('training.elite1'), tr('training.elite2')][elite] ?? tr('training.eliteUnknown');
+        let hasLevelDetail = false;
         if (Number.isInteger(requirements.level) && requirements.level > 0) {
             const requiredElite = Number.isInteger(requirements.elite) ? eliteText(requirements.elite) : '';
+            const requiredLevelText = tr('training.levelValue', { elite: requiredElite, level: requirements.level });
             if (!Number.isInteger(training?.elite) || !Number.isInteger(training?.level)) {
-                unknown.push('等级');
-                addIssue('等级', '未知', `${requiredElite}${requirements.level}级`, 'unknown');
+                unknown.push(levelLabel);
+                addIssue(levelLabel, unknownText, requiredLevelText, 'unknown');
             }
             else if (Number.isInteger(requirements.elite) && requirements.elite >= 0
                 ? training.elite < requirements.elite ||
                   (training.elite === requirements.elite && training.level < requirements.level)
                 : training.level < requirements.level) {
-                details.push(`当前${eliteText(training.elite)}${training.level}级，要求${requiredElite}${requirements.level}级`);
-                addIssue('等级', `${eliteText(training.elite)}${training.level}级`, `${requiredElite}${requirements.level}级`);
+                const currentLevelText = tr('training.levelValue', { elite: eliteText(training.elite), level: training.level });
+                details.push(tr('training.levelDetail', { current: currentLevelText, required: requiredLevelText }));
+                addIssue(levelLabel, currentLevelText, requiredLevelText);
+                hasLevelDetail = true;
             }
         }
         if (requirements.elite > 0) {
             if (!Number.isInteger(training?.elite)) {
-                if (!unknown.includes('等级')) {
-                    unknown.push('精英化');
-                    addIssue('精英化', '未知', eliteText(requirements.elite), 'unknown');
+                if (!unknown.includes(levelLabel)) {
+                    unknown.push(eliteLabel);
+                    addIssue(eliteLabel, unknownText, eliteText(requirements.elite).trim(), 'unknown');
                 }
-            } else if (training.elite < requirements.elite && !details.some(detail => detail.startsWith('当前'))) {
-                details.push(`当前${eliteText(training.elite) || '无'}，要求${eliteText(requirements.elite)}`);
-                addIssue('精英化', eliteText(training.elite) || '未精英化', eliteText(requirements.elite));
+            } else if (training.elite < requirements.elite && !hasLevelDetail) {
+                const currentElite = training.elite === 0 ? tr('training.none') : eliteText(training.elite).trim();
+                const currentEliteCell = training.elite === 0 ? tr('training.unpromoted') : eliteText(training.elite).trim();
+                const reqElite = eliteText(requirements.elite).trim();
+                details.push(tr('training.levelDetail', { current: currentElite, required: reqElite }));
+                addIssue(eliteLabel, currentEliteCell, reqElite);
             }
         }
         // 前端 parsedContent 使用驼峰字段，原始作业 JSON 使用下划线。
@@ -5033,27 +6046,27 @@ Object.entries({
                     ? Number.isInteger(mastery) ? 7 + mastery : undefined
                     : training.mainSkill
                 : undefined;
-            const skillText = level => ({ 8: '专一', 9: '专二', 10: '专三' }[level] || `${level}级`);
-            const skillLabel = Number.isInteger(skill) && skill >= 1 && skill <= 3 ? `${skill}技能` : '技能';
+            const skillText = level => ({ 8: tr('training.m1'), 9: tr('training.m2'), 10: tr('training.m3') }[level] || tr('training.skillLevel', { level }));
+            const skillLabel = Number.isInteger(skill) && skill >= 1 && skill <= 3 ? tr('training.skillLabel', { skill }) : tr('training.skillGeneric');
             if (skillLevel > 7 && (!Number.isInteger(skill) || skill < 1 || skill > 3)) {
-                unknown.push('技能编号');
-                addIssue('技能编号未标注', '未知', skillText(skillLevel), 'unknown');
+                unknown.push(tr('training.skillIndex'));
+                addIssue(tr('training.skillIndexMissing'), unknownText, skillText(skillLevel), 'unknown');
             } else if (!Number.isInteger(actual)) {
-                unknown.push('技能');
-                addIssue(skillLabel, '未知', skillText(skillLevel), 'unknown');
+                unknown.push(tr('training.skillGeneric'));
+                addIssue(skillLabel, unknownText, skillText(skillLevel), 'unknown');
             } else if (actual < skillLevel) {
-                details.push(`${skillLabel}当前${skillText(actual)}，要求${skillText(skillLevel)}`);
+                details.push(tr('training.skillDetail', { label: skillLabel, current: skillText(actual), required: skillText(skillLevel) }));
                 addIssue(skillLabel, skillText(actual), skillText(skillLevel));
             }
         }
         const moduleType = { 1: 'X', 2: 'Y', 3: 'D', 4: 'A', 5: 'B' }[requirements.module];
         if (moduleType) {
             const moduleLevel = requirements.moduleLevel ?? requirements.module_level;
-            check(`模组${moduleType}`, moduleLevel > 0 ? moduleLevel : 1, training?.[`mod${moduleType}`]);
+            check(tr('training.module', { type: moduleType }), moduleLevel > 0 ? moduleLevel : 1, training?.[`mod${moduleType}`], false);
         }
-        check('潜能', requirements.potential, training?.potential);
-        if (details.length) return { status: 'low', detail: details.join('、'), issues };
-        return unknown.length ? { status: 'unknown', detail: `${unknown.join('、')}数据未知`, issues } : { status: 'ok' };
+        check(potLabel, requirements.potential, training?.potential, true);
+        if (details.length) return { status: 'low', detail: formatListJoin(details), issues };
+        return unknown.length ? { status: 'unknown', detail: tr('training.unknownData', { fields: formatListJoin(unknown) }), issues } : { status: 'ok' };
     }
 
     /**
@@ -5186,7 +6199,7 @@ Object.entries({
             refreshAccountStateUi();
             if (restoreFocus) document.getElementById('btn-account')?.focus({ preventScroll: true });
         } catch (error) {
-            showPrtsToast('切换账号失败', 'error', error.message);
+            showPrtsToast(t('account.switchFailed'), 'error', error.message);
         }
     }
 
@@ -5208,22 +6221,22 @@ Object.entries({
             const id = normalizeAccountId(btn.dataset.id);
             const label = getAccountLabel(id);
             btn.querySelector('.prts-account-name').textContent = label;
-            btn.querySelector('.prts-account-count').textContent = `${getAccountOperatorCount(id)} 名干员`;
+            btn.querySelector('.prts-account-count').textContent = t('account.countText', { count: getAccountOperatorCount(id) });
             btn.title = formatAccountSklandTitle(id);
-            btn.setAttribute('aria-label', `切换到 ${label}`);
+            btn.setAttribute('aria-label', t('account.ariaSwitchTo', { label }));
             btn.setAttribute('aria-pressed', String(id === activeAccountId));
             btn.classList.toggle('active', id === activeAccountId);
             const row = btn.closest('.prts-account-row');
             row.classList.toggle('is-active', id === activeAccountId);
-            row.querySelector('.prts-account-rename').setAttribute('aria-label', `重命名 ${label}`);
+            row.querySelector('.prts-account-rename').setAttribute('aria-label', t('account.ariaRename', { label }));
             const removeButton = row.querySelector('.prts-account-delete');
-            removeButton.setAttribute('aria-label', `删除 ${label}`);
+            removeButton.setAttribute('aria-label', t('account.ariaDelete', { label }));
             removeButton.disabled = !canRemove;
-            removeButton.title = canRemove ? `删除 ${label}` : '至少需要保留一个账号';
+            removeButton.title = canRemove ? t('account.ariaDelete', { label }) : t('account.minOneAccountTitle');
 
             const syncMetaEl = btn.querySelector('.prts-account-sync-meta');
             if (syncMetaEl) {
-                const meta = getAccountSklandSyncMeta(id);
+                const meta = isEnglishLocale() ? null : getAccountSklandSyncMeta(id);
                 syncMetaEl.textContent = meta ? `森空岛 · ${new Date(meta.importedAt).toLocaleString(undefined, {
                     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
                 })}` : '';
@@ -5251,6 +6264,7 @@ Object.entries({
 
     async function confirmOperatorImport(accountId, names, training, sourceLabel) {
         const id = normalizeAccountId(accountId);
+        const displayOp = op => (typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(op) : op);
         while (true) {
             const resolved = resolveStoredAccountState(readAccountStorageSnapshot());
             reportAccountStateDiagnostics(resolved.diagnostics);
@@ -5258,27 +6272,43 @@ Object.entries({
             requireAccount(state, id);
             const diff = getOperatorImportDiff(state.accountsData[id], names, state.accountsTraining[id], training);
             const danger = diff.removed > 0 || diff.decreasedTrainingNames.length > 0 || diff.clearedTrainingNames.length > 0;
+            const targetLabel = state.accountMeta[id].labelSource === 'default'
+                ? t('account.defaultLabel', { id })
+                : state.accountMeta[id].label;
             const lines = [
-                `导入到：${state.accountMeta[id].label}（账号 ${id}）`,
-                `来源：${sourceLabel || '导入内容'}`,
-                `当前 ${state.accountsData[id].length} 名 → 导入后 ${diff.total} 名`,
-                `新增 ${diff.added} 名 / 移除 ${diff.removed} 名`,
-                diff.trainingCount ? `含练度数据：${diff.trainingCount} / ${diff.total} 名干员` : '不包含练度数据',
-                '导入会替换此账号的干员名单和练度。'
+                t('import.confirmTarget', { label: targetLabel, id }),
+                t('import.sourcePrefix', { source: sourceLabel || t('import.sourceDefault') }),
+                t('import.confirmCountChange', { before: state.accountsData[id].length, after: diff.total }),
+                t('import.confirmDiff', { added: diff.added, removed: diff.removed }),
+                diff.trainingCount
+                    ? t('import.confirmTrainingCount', { count: diff.trainingCount, total: diff.total })
+                    : t('import.confirmNoTraining'),
+                t('import.confirmReplaceNote')
             ];
-            if (diff.removed) lines.push(`将移除 ${diff.removed} 名干员：${diff.removedNames.join('、')}`);
+            if (diff.removed) {
+                lines.push(t('import.confirmRemoved', {
+                    count: diff.removed,
+                    list: formatListJoin(diff.removedNames.map(displayOp))
+                }));
+            }
             if (diff.decreasedTrainingNames.length) {
-                lines.push(`练度将降低的干员（${diff.decreasedTrainingNames.length} 名）：${diff.decreasedTrainingNames.join('、')}`);
+                lines.push(t('import.confirmDecreased', {
+                    count: diff.decreasedTrainingNames.length,
+                    list: formatListJoin(diff.decreasedTrainingNames.map(displayOp))
+                }));
             }
             if (diff.clearedTrainingNames.length) {
-                lines.push(`将清空部分或全部练度的干员（${diff.clearedTrainingNames.length} 名）：${diff.clearedTrainingNames.join('、')}`);
+                lines.push(t('import.confirmCleared', {
+                    count: diff.clearedTrainingNames.length,
+                    list: formatListJoin(diff.clearedTrainingNames.map(displayOp))
+                }));
             }
-            if (danger) lines.push('请核对目标账号和数据来源，再确认是否覆盖已有数据。');
+            if (danger) lines.push(t('import.confirmDangerNote'));
             const confirmed = await showPrtsConfirm({
-                title: danger ? '导入将覆盖已有数据' : '导入预览',
+                title: danger ? t('import.confirmDangerTitle') : t('import.confirmPreviewTitle'),
                 message: lines.join('\n'),
-                confirmText: danger ? '确认覆盖并导入' : '确认导入',
-                cancelText: '取消',
+                confirmText: danger ? t('import.confirmDangerBtn') : t('import.confirmBtn'),
+                cancelText: t('common.cancel'),
                 tone: danger ? 'danger' : ''
             });
             if (!confirmed) return null;
@@ -5294,13 +6324,13 @@ Object.entries({
         const accountId = normalizeAccountId(id);
         const currentLabel = getAccountLabel(accountId);
         const rawLabel = await showPrtsPrompt({
-            title: `重命名账号 ${accountId}`,
-            message: '填写新的账号昵称，留空恢复默认名称。',
-            inputLabel: '账号昵称',
+            title: t('account.renameTitle', { id: accountId }),
+            message: t('account.renameMessage'),
+            inputLabel: t('account.nicknameLabel'),
             defaultValue: currentLabel,
             maxLength: ACCOUNT_LABEL_MAX_LENGTH,
-            confirmText: '保存',
-            cancelText: '取消'
+            confirmText: t('common.save'),
+            cancelText: t('common.cancel')
         });
         if (rawLabel === null) return;
 
@@ -5308,25 +6338,28 @@ Object.entries({
             const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
             commitAccountState(createRenamedAccountState(latest, accountId, rawLabel));
             refreshAccountStateUi();
-            showPrtsToast('账号名称已更新', 'success', `${getAccountLabel(accountId)} / ${getAccountOperatorCount(accountId)} 名干员`);
+            showPrtsToast(t('account.renamedToast'), 'success', t('account.renamedDetail', {
+                label: getAccountLabel(accountId),
+                count: getAccountOperatorCount(accountId)
+            }));
         } catch (error) {
-            showPrtsToast('重命名失败', 'error', error.message);
+            showPrtsToast(t('account.renameFailed'), 'error', error.message);
         }
     }
 
     async function addAccount() {
         const label = await showPrtsPrompt({
-            title: '添加账号', message: '填写账号昵称，留空使用默认名称。', inputLabel: '账号昵称',
-            maxLength: ACCOUNT_LABEL_MAX_LENGTH, confirmText: '添加', cancelText: '取消'
+            title: t('account.addTitle'), message: t('account.addMessage'), inputLabel: t('account.nicknameLabel'),
+            maxLength: ACCOUNT_LABEL_MAX_LENGTH, confirmText: t('common.add'), cancelText: t('common.cancel')
         });
         if (label === null) return;
         try {
             const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
             commitAccountState(createAddedAccountState(latest, label));
             refreshAccountStateUi();
-            showPrtsToast('账号已添加', 'success', `已切换到 ${getAccountLabel(activeAccountId)}，可导入干员数据。`);
+            showPrtsToast(t('account.addedToast'), 'success', t('account.addedDetail', { label: getAccountLabel(activeAccountId) }));
         } catch (error) {
-            showPrtsToast('添加账号失败', 'error', error.message);
+            showPrtsToast(t('account.addFailed'), 'error', error.message);
         }
     }
 
@@ -5335,11 +6368,14 @@ Object.entries({
             while (true) {
                 const state = resolveStoredAccountState(readAccountStorageSnapshot()).state;
                 const id = requireAccount(state, accountId);
-                if (getAccountIds(state.accountsData).length <= 1) throw new Error('至少需要保留一个账号。');
+                if (getAccountIds(state.accountsData).length <= 1) throw new Error(t('account.errMinOne'));
+                const targetLabel = state.accountMeta[id].labelSource === 'default'
+                    ? t('account.defaultLabel', { id })
+                    : state.accountMeta[id].label;
                 const confirmed = await showPrtsConfirm({
-                    title: '删除账号',
-                    message: `确认删除 ${state.accountMeta[id].label}（账号 ${id}）？该账号的干员名单（${state.accountsData[id].length} 名）、练度、同步记录及保存的森空岛登录凭据将一并删除，无法撤销。`,
-                    confirmText: '确认删除', cancelText: '取消', tone: 'danger'
+                    title: t('account.deleteTitle'),
+                    message: t('account.deleteMessage', { label: targetLabel, id, count: state.accountsData[id].length }),
+                    confirmText: t('account.deleteConfirm'), cancelText: t('common.cancel'), tone: 'danger'
                 });
                 if (!confirmed) return;
                 const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
@@ -5350,11 +6386,11 @@ Object.entries({
                 refreshAccountStateUi(true);
                 refreshSklandSyncControls();
                 document.getElementById('prts-add-account')?.focus({ preventScroll: true });
-                showPrtsToast('账号已删除', 'success');
+                showPrtsToast(t('account.deletedToast'), 'success');
                 return;
             }
         } catch (error) {
-            showPrtsToast('删除账号失败', 'error', error.message);
+            showPrtsToast(t('account.deleteFailed'), 'error', error.message);
         }
     }
 
@@ -5379,12 +6415,14 @@ Object.entries({
         const accountId = normalizeAccountId(id);
         const label = getAccountLabel(accountId);
         const lines = [
-            `切换到 ${label}（账号 ${accountId}）`,
-            `${getAccountOperatorCount(accountId)} 名干员`
+            t('account.titleSwitchTo', { label, id: accountId }),
+            t('account.countText', { count: getAccountOperatorCount(accountId) })
         ];
-        const skland = getAccountSklandSyncMeta(accountId);
-        const sklandSummary = formatSklandSyncSummary(skland, { includeDetail: true });
-        if (sklandSummary) lines.push(sklandSummary);
+        if (!isEnglishLocale()) {
+            const skland = getAccountSklandSyncMeta(accountId);
+            const sklandSummary = formatSklandSyncSummary(skland, { includeDetail: true });
+            if (sklandSummary) lines.push(sklandSummary);
+        }
         return lines.join('\n');
     }
 
@@ -5461,10 +6499,10 @@ Object.entries({
             const backup = buildAccountsBackup();
             const fileName = `better-prts-plus-backup-${formatBackupTimestamp(new Date())}.json`;
             downloadJsonFile(fileName, backup);
-            showPrtsToast('已导出全部配置', 'success', fileName);
+            showPrtsToast(t('backup.exportedToast'), 'success', fileName);
         } catch (error) {
             console.error('[Better PRTS] 导出全部配置失败', error);
-            showPrtsToast('导出全部配置失败', 'error', error instanceof Error ? error.message : '未知错误');
+            showPrtsToast(t('backup.exportFailed'), 'error', error instanceof Error ? error.message : t('common.unknownError'));
         }
     }
 
@@ -5488,13 +6526,13 @@ Object.entries({
 
     function parseAccountsBackup(value) {
         if (Array.isArray(value)) {
-            throw new Error('这看起来是单个账号的干员名单，请使用“导入干员数据”。');
+            throw new Error(t('backup.errSingleRoster'));
         }
         if (!isPlainRecord(value)) {
-            throw new Error('这不是有效的 Better-PRTS-Plus 全部配置备份。');
+            throw new Error(t('backup.errInvalid'));
         }
         if (value.type !== ACCOUNT_BACKUP_TYPE || value.version !== ACCOUNT_BACKUP_VERSION) {
-            throw new Error('备份格式不匹配，请选择 Better-PRTS-Plus 导出的全部配置文件。');
+            throw new Error(t('backup.errMismatch'));
         }
 
         return {
@@ -5504,17 +6542,20 @@ Object.entries({
     }
 
     function formatAccountsBackupSummary(backup) {
+        const formatLabel = id => backup.accountMeta[id].labelSource === 'default'
+            ? t('account.defaultLabel', { id })
+            : backup.accountMeta[id].label;
         const lines = [
-            `将用备份中的 ${getAccountIds(backup.accountsData).length} 个账号覆盖当前全部账号、账号昵称、脚本设置和黑名单，并清除当前保存的森空岛凭据。`,
-            `导入后将切换到：${backup.accountMeta[backup.activeAccountId].label}`,
+            t('backup.summaryLead', { count: getAccountIds(backup.accountsData).length }),
+            t('backup.summarySwitch', { label: formatLabel(backup.activeAccountId) }),
             ''
         ];
 
         getAccountIds(backup.accountsData).forEach(id => {
-            lines.push(`${backup.accountMeta[id].label}：${backup.accountsData[id].length} 名干员`);
+            lines.push(t('backup.summaryAccountLine', { label: formatLabel(id), count: backup.accountsData[id].length }));
         });
         lines.push('');
-        lines.push('确认继续导入？');
+        lines.push(t('backup.summaryConfirm'));
         return lines.join('\n');
     }
 
@@ -5547,9 +6588,9 @@ Object.entries({
                 refreshAccountStateUi(true);
                 refreshSklandSyncControls();
                 syncPageScaffold();
-                throw new Error('导入未完成，部分数据未能还原。请刷新页面核对账号与设置，再重新导入备份；森空岛凭据需重新导入。');
+                throw new Error(t('backup.errPartialRollback'));
             }
-            throw new Error('未能保存备份，已保留原账号、设置和森空岛凭据。请重试。');
+            throw new Error(t('backup.errSaveFailed'));
         }
         publishAccountState(nextState);
         Object.assign(CONFIG, nextConfig);
@@ -5572,7 +6613,7 @@ Object.entries({
             if (!file) return;
 
             if (file.size > ACCOUNT_BACKUP_MAX_BYTES) {
-                showPrtsToast('配置文件过大', 'error', '请选择 Better-PRTS-Plus 导出的备份文件。');
+                showPrtsToast(t('backup.fileTooLarge'), 'error', t('backup.fileTooLargeDetail'));
                 return;
             }
 
@@ -5582,23 +6623,23 @@ Object.entries({
                     const parsed = safeJsonParse(event.target.result, null);
                     const backup = parseAccountsBackup(parsed);
                     const confirmed = await showPrtsConfirm({
-                        title: '导入全部配置',
+                        title: t('backup.importTitle'),
                         message: formatAccountsBackupSummary(backup),
-                        confirmText: '确认导入',
-                        cancelText: '取消',
+                        confirmText: t('import.confirmBtn'),
+                        cancelText: t('common.cancel'),
                         tone: 'danger'
                     });
                     if (!confirmed) return;
 
                     applyAccountsBackup(backup);
-                    showPrtsToast('全部配置导入成功', 'success', `已切换到 ${getAccountLabel(activeAccountId)}。`);
+                    showPrtsToast(t('backup.importedToast'), 'success', t('backup.importedDetail', { label: getAccountLabel(activeAccountId) }));
                 } catch (error) {
                     console.error('[Better PRTS] 导入全部配置失败', error);
-                    showPrtsToast('导入全部配置失败', 'error', error instanceof Error ? error.message : '未知错误');
+                    showPrtsToast(t('backup.importFailed'), 'error', error instanceof Error ? error.message : t('common.unknownError'));
                 }
             };
             reader.onerror = () => {
-                showPrtsToast('导入全部配置失败', 'error', reader.error?.message || '无法读取文件，请重试。');
+                showPrtsToast(t('backup.importFailed'), 'error', reader.error?.message || t('import.cannotReadFile'));
             };
             reader.readAsText(file);
         };
@@ -5607,11 +6648,11 @@ Object.entries({
     let operatorImportDialogCleanup = null;
 
     function getImportErrorMessage(error) {
-        return error instanceof Error ? error.message : '未知错误';
+        return error instanceof Error ? error.message : t('common.unknownError');
     }
 
     function formatOperatorImportDiff(diff) {
-        return `新增 ${diff.added} / 移除 ${diff.removed} / 当前 ${diff.total}`;
+        return t('import.diffSummary', { added: diff.added, removed: diff.removed, total: diff.total });
     }
 
     function setOperatorImportStatus(statusEl, message, type = '') {
@@ -5639,23 +6680,28 @@ Object.entries({
         const targetAccountId = normalizeAccountId(accountId);
         const sanitizedNames = sanitizeOperatorNames(names);
         if (sanitizedNames.length === 0) {
-            const message = '未能识别有效的干员数据，请检查 JSON/TXT 内容。';
+            const message = t('import.noValidData');
             setOperatorImportStatus(statusEl, message, 'warning');
-            showPrtsToast('未能识别有效的干员数据', 'warning', '请检查文件或粘贴内容后重试。');
+            showPrtsToast(t('import.noValidDataTitle'), 'warning', t('import.noValidDataDetail'));
             return false;
         }
 
         const nextState = await confirmOperatorImport(targetAccountId, sanitizedNames, training, sourceLabel);
         if (!nextState) {
-            setOperatorImportStatus(statusEl, '已取消导入，未修改账号数据。');
+            setOperatorImportStatus(statusEl, t('import.cancelled'));
             return false;
         }
-        const accountLabel = nextState.accountMeta[targetAccountId].label;
+        const accountLabel = nextState.accountMeta[targetAccountId].labelSource === 'default'
+            ? t('account.defaultLabel', { id: targetAccountId })
+            : nextState.accountMeta[targetAccountId].label;
         const diff = getOperatorImportDiff(nextState.accountsData[targetAccountId], sanitizedNames);
         const diffText = formatOperatorImportDiff(diff);
-        const sourceText = sourceLabel ? `来源：${sourceLabel}` : '来源：导入内容';
+        const sourceText = t('import.sourcePrefix', { source: sourceLabel || t('import.sourceDefault') });
         const unrecognizedNames = sanitizedNames.filter(name => !Object.prototype.hasOwnProperty.call(OP_ID_MAP, name));
-        const recognitionText = `已识别 ${sanitizedNames.length - unrecognizedNames.length} 名 / 未识别 ${unrecognizedNames.length} 名`;
+        const recognitionText = t('import.recognitionSummary', {
+            recognized: sanitizedNames.length - unrecognizedNames.length,
+            unrecognized: unrecognizedNames.length
+        });
 
         nextState.accountsData[targetAccountId] = sanitizedNames;
         nextState.accountsTraining[targetAccountId] = training;
@@ -5663,10 +6709,13 @@ Object.entries({
         refreshAccountStateUi();
 
         const type = unrecognizedNames.length ? 'warning' : 'success';
-        const message = unrecognizedNames.length ? `${accountLabel} 导入完成，请核对未识别名称` : `${accountLabel} 导入成功`;
+        const message = t(unrecognizedNames.length ? 'import.doneUnrecognized' : 'import.doneSuccess', { label: accountLabel });
         const detail = [diffText, sourceText, recognitionText];
         if (unrecognizedNames.length) {
-            detail.push(`未识别名称：${unrecognizedNames.join('、')}`, '这些名称已保留，请核对拼写；新干员可能尚未收录。');
+            detail.push(
+                t('import.unrecognizedList', { list: formatListJoin(unrecognizedNames) }),
+                t('import.unrecognizedHint')
+            );
         }
         setOperatorImportStatus(statusEl, `${message}\n${detail.join('\n')}`, type);
         showPrtsToast(message, type, detail.join('\n'));
@@ -5677,31 +6726,31 @@ Object.entries({
         if (!file) return Promise.resolve(false);
 
         if (file.size > OPERATOR_IMPORT_MAX_BYTES) {
-            const message = '文件过大，请选择较小的 JSON/TXT 干员数据文件。';
+            const message = t('import.fileTooLarge');
             setOperatorImportStatus(statusEl, message, 'error');
-            showPrtsToast('导入失败', 'error', message);
+            showPrtsToast(t('import.failedTitle'), 'error', message);
             return Promise.resolve(false);
         }
 
-        setOperatorImportStatus(statusEl, `正在读取 ${file.name || '导入文件'}…`, 'loading');
+        setOperatorImportStatus(statusEl, t('import.readingFile', { name: file.name || t('import.defaultFileName') }), 'loading');
         return new Promise(resolve => {
             const reader = new FileReader();
             reader.onload = async event => {
                 try {
                     const { names, training } = parseImportedOperators(event.target.result, file.name);
-                    resolve(await applyImportedOperatorNames(accountId, names, file.name || '文件导入', statusEl, training));
+                    resolve(await applyImportedOperatorNames(accountId, names, file.name || t('import.sourceFile'), statusEl, training));
                 } catch (error) {
                     const message = getImportErrorMessage(error);
                     console.error('[Better PRTS] 导入干员数据失败', error);
-                    setOperatorImportStatus(statusEl, `导入失败：${message}`, 'error');
-                    showPrtsToast('导入失败', 'error', message);
+                    setOperatorImportStatus(statusEl, t('import.failedStatus', { message }), 'error');
+                    showPrtsToast(t('import.failedTitle'), 'error', message);
                     resolve(false);
                 }
             };
             reader.onerror = () => {
-                const message = reader.error?.message || '无法读取文件，请重试。';
-                setOperatorImportStatus(statusEl, `导入失败：${message}`, 'error');
-                showPrtsToast('导入失败', 'error', message);
+                const message = reader.error?.message || t('import.cannotReadFile');
+                setOperatorImportStatus(statusEl, t('import.failedStatus', { message }), 'error');
+                showPrtsToast(t('import.failedTitle'), 'error', message);
                 resolve(false);
             };
             reader.readAsText(file);
@@ -5734,17 +6783,17 @@ Object.entries({
         const title = document.createElement('h2');
         title.id = 'prts-import-dialog-title';
         title.className = 'prts-import-title';
-        title.textContent = `导入到 ${getAccountLabel(targetAccountId)}`;
+        title.textContent = t('import.dialogTitle', { label: getAccountLabel(targetAccountId) });
         const subtitle = document.createElement('p');
         subtitle.className = 'prts-import-subtitle';
-        subtitle.textContent = '导入前请核对目标账号。确认后会替换该账号的干员名单和练度。';
+        subtitle.textContent = t('import.dialogSubtitle');
         headingWrap.appendChild(title);
         headingWrap.appendChild(subtitle);
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.className = 'prts-import-close';
-        closeBtn.setAttribute('aria-label', '关闭导入窗口');
+        closeBtn.setAttribute('aria-label', t('import.closeAria'));
         closeBtn.appendChild(createPrtsIcon('close'));
         closeBtn.onclick = closeOperatorImportDialog;
 
@@ -5757,18 +6806,18 @@ Object.entries({
         const label = document.createElement('label');
         label.className = 'prts-import-label';
         label.htmlFor = 'prts-import-textarea';
-        label.textContent = '粘贴干员数据';
+        label.textContent = t('import.pasteLabel');
 
         const textarea = document.createElement('textarea');
         textarea.id = 'prts-import-textarea';
         textarea.className = 'prts-import-textarea';
         textarea.spellcheck = false;
-        textarea.placeholder = '每行填写一个干员名称，或粘贴 MAA 导出的 JSON 内容';
+        textarea.placeholder = t('import.pastePlaceholder');
 
         const help = document.createElement('p');
         help.id = 'prts-import-dialog-help';
         help.className = 'prts-import-help';
-        help.textContent = 'TXT 每行填写一个干员名；空行及以 # 或 // 开头的行会被忽略。';
+        help.textContent = t('import.helpText');
 
         const actions = document.createElement('div');
         actions.className = 'prts-import-actions';
@@ -5781,25 +6830,25 @@ Object.entries({
         const fileBtn = document.createElement('button');
         fileBtn.type = 'button';
         fileBtn.className = 'prts-import-action';
-        fileBtn.textContent = '选择文件';
+        fileBtn.textContent = t('import.chooseFile');
         fileBtn.onclick = () => fileInput.click();
 
         const pasteBtn = document.createElement('button');
         pasteBtn.type = 'button';
         pasteBtn.className = 'prts-import-action primary';
-        pasteBtn.textContent = '导入粘贴内容';
+        pasteBtn.textContent = t('import.importPasted');
 
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
         cancelBtn.className = 'prts-import-action';
-        cancelBtn.textContent = '关闭';
+        cancelBtn.textContent = t('common.close');
         cancelBtn.onclick = closeOperatorImportDialog;
 
         const status = document.createElement('div');
         status.className = 'prts-import-status';
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
-        status.textContent = '请选择文件，或在文本框粘贴干员数据后导入。';
+        status.textContent = t('import.initialStatus');
 
         const setBusy = busy => {
             sklandBtn.disabled = busy;
@@ -5819,9 +6868,9 @@ Object.entries({
         pasteBtn.onclick = async () => {
             const rawText = textarea.value;
             if (!rawText.trim()) {
-                const message = '请先粘贴 JSON 内容，或每行填写一个干员名称。';
+                const message = t('import.emptyPaste');
                 setOperatorImportStatus(status, message, 'error');
-                showPrtsToast('无法导入空内容', 'error', message);
+                showPrtsToast(t('import.emptyPasteTitle'), 'error', message);
                 textarea.focus();
                 return;
             }
@@ -5829,12 +6878,12 @@ Object.entries({
             setBusy(true);
             try {
                 const { names, training } = parseImportedOperators(rawText, '');
-                await applyImportedOperatorNames(targetAccountId, names, '粘贴内容', status, training);
+                await applyImportedOperatorNames(targetAccountId, names, t('import.sourcePaste'), status, training);
             } catch (error) {
                 const message = getImportErrorMessage(error);
                 console.error('[Better PRTS] 粘贴导入干员数据失败', error);
-                setOperatorImportStatus(status, `导入失败：${message}`, 'error');
-                showPrtsToast('导入失败', 'error', message);
+                setOperatorImportStatus(status, t('import.failedStatus', { message }), 'error');
+                showPrtsToast(t('import.failedTitle'), 'error', message);
             } finally {
                 setBusy(false);
             }
@@ -5842,8 +6891,11 @@ Object.entries({
 
         const sources = document.createElement('div');
         sources.className = 'prts-import-sources';
-        const sklandBtn = createPrtsButton({ className: 'prts-import-action', text: '森空岛导入',
-            icon: 'skland', title: '打开森空岛，在新页面选择目标账号', onClick: handleOpenSklandImport });
+        const sklandBtn = createPrtsButton({
+            className: 'prts-import-action', text: t('filter.sklandImport'),
+            icon: 'skland', title: t('import.sklandBtnTitle'), onClick: handleOpenSklandImport
+        });
+        sklandBtn.hidden = isEnglishLocale();
         sources.appendChild(sklandBtn);
         sources.appendChild(fileBtn);
         actions.appendChild(pasteBtn);
@@ -5914,11 +6966,9 @@ Object.entries({
             opened = null;
         }
         showPrtsToast(
-            opened ? '已打开森空岛页面' : '已尝试打开森空岛页面',
+            opened ? t('import.sklandOpened') : t('import.sklandTryOpen'),
             opened ? 'success' : 'warning',
-            opened
-                ? '请登录森空岛，然后在 Better-PRTS-Plus 导入面板中读取干员数据。'
-                : '如果没有看到新窗口，请手动打开 https://www.skland.com/index，登录后使用 Better-PRTS-Plus 导入面板。'
+            opened ? t('import.sklandOpenedDetail') : t('import.sklandFallbackDetail')
         );
     }
     function saveFilterPreference(key, value) {
@@ -5929,7 +6979,7 @@ Object.entries({
             return true;
         } catch {
             CONFIG[key] = previous;
-            showPrtsToast('筛选设置保存失败', 'error', '已保留原筛选，请重试。');
+            showPrtsToast(t('filter.saveFailed'), 'error', t('filter.saveFailedDetail'));
             return false;
         }
     }
@@ -5943,7 +6993,7 @@ Object.entries({
 
     function toggleFilter(mode) {
         if (ownedOpsSet.size === 0) {
-            showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
+            showPrtsToast(t('filter.importFirst'), 'warning', t('filter.currentAccount', { label: getAccountLabel(activeAccountId) }));
             return;
         }
         if (!saveFilterPreference('filterMode', normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode))) return;
@@ -5953,7 +7003,7 @@ Object.entries({
 
     function toggleTrainingCheck() {
         if (ownedOpsSet.size === 0) {
-            showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
+            showPrtsToast(t('filter.importFirst'), 'warning', t('filter.currentAccount', { label: getAccountLabel(activeAccountId) }));
             return;
         }
         if (!saveFilterPreference('trainingCheck', !CONFIG.trainingCheck)) return;
@@ -6007,7 +7057,7 @@ Object.entries({
             message.className = 'prts-filter-empty-message';
             empty.appendChild(message);
             empty.appendChild(createPrtsButton({
-                id: 'btn-filter-show-all', text: '切换为置灰模式', icon: 'showAll',
+                id: 'btn-filter-show-all', text: t('filter.switchToGray'), icon: 'showAll',
                 onClick: () => {
                     if (!toggleDisplayMode()) return;
                     const activeRoot = getOperationListRoot();
@@ -6024,36 +7074,40 @@ Object.entries({
             container.appendChild(results);
         }
 
-        const scope = list ? '本作业集' : '本页';
-        let summaryText = `正在统计${scope}作业…`;
+        const scope = list ? t('filter.scopeSet') : t('filter.scopePage');
+        let summaryText = t('filter.counting', { scope });
         let messageText = '';
         let showAll = false;
         if (stats) {
             const filtering = ownedOpsSet.size > 0 && (CONFIG.filterMode !== 'NONE' || CONFIG.trainingCheck);
-            summaryText = `${scope} ${stats.totalCards} 份作业`;
+            summaryText = t('filter.totalOps', { scope, count: stats.totalCards });
             if (filtering) {
-                summaryText = [`${scope} ${stats.totalCards}`, `可用 ${stats.availableCards}`,
-                    stats.supportCards && `需助战 ${stats.supportCards}`, stats.pendingCards && `待核验 ${stats.pendingCards}`,
-                    stats.unavailableCards && `不符合 ${stats.unavailableCards}`].filter(Boolean).join(' · ');
+                summaryText = [
+                    t('filter.scopeTotal', { scope, count: stats.totalCards }),
+                    t('filter.statAvailable', { count: stats.availableCards }),
+                    stats.supportCards && t('filter.statSupport', { count: stats.supportCards }),
+                    stats.pendingCards && t('filter.statPending', { count: stats.pendingCards }),
+                    stats.unavailableCards && t('filter.statUnavailable', { count: stats.unavailableCards })
+                ].filter(Boolean).join(' · ');
             } else if (stats.totalCards) {
-                summaryText += ownedOpsSet.size ? '，未开启筛选' : '，请先导入干员数据后筛选';
+                summaryText += ownedOpsSet.size ? t('filter.notEnabledSuffix') : t('filter.importFirstSuffix');
             }
-            if (stats.hiddenBlockedCards) summaryText += `，已隐藏黑名单用户作业 ${stats.hiddenBlockedCards} 份`;
-            if (stats.hiddenVideoCards) summaryText += `，已隐藏视频作业 ${stats.hiddenVideoCards} 份`;
-            if (!filtering) summaryText += '。';
+            if (stats.hiddenBlockedCards) summaryText += t('filter.hiddenBlockedSuffix', { count: stats.hiddenBlockedCards });
+            if (stats.hiddenVideoCards) summaryText += t('filter.hiddenVideoSuffix', { count: stats.hiddenVideoCards });
+            if (!filtering) summaryText += t('filter.period');
 
             if (!stats.totalCards) {
-                messageText = list ? '本作业集暂无作业。' : '当前页面暂无作业。正在加载时请稍候，也可调整搜索条件或翻页。';
+                messageText = list ? t('filter.emptySet') : t('filter.emptyPage');
             } else if (stats.hiddenBlockedCards && stats.hiddenBlockedCards + stats.hiddenVideoCards === stats.totalCards) {
-                messageText = `${scope}作业已被黑名单或视频设置隐藏。可在悬浮球中调整设置，或从黑名单进入用户主页查看。`;
+                messageText = t('filter.allHiddenBlocked', { scope });
             } else if (stats.hiddenVideoCards === stats.totalCards) {
-                messageText = `${scope}全部是视频作业，已隐藏。可在悬浮球 → 作业卡片中关闭“隐藏视频作业”${list ? '' : '，或查看其他页'}。`;
+                messageText = t('filter.allHiddenVideo', { scope, extra: list ? '' : t('filter.allHiddenVideoExtra') });
             } else if (filtering && !stats.availableCards && !stats.supportCards) {
                 if (stats.pendingCards) {
-                    messageText = `${scope}暂未找到已确认可用的作业，已保留 ${stats.pendingCards} 份待核验作业。请查看卡片提示或补充干员数据。`;
+                    messageText = t('filter.onlyPending', { scope, count: stats.pendingCards });
                 } else {
                     showAll = CONFIG.displayMode === 'HIDE' && !stats.visibleCards;
-                    if (showAll) messageText = `${scope}没有符合当前筛选条件的作业，已隐藏 ${stats.unavailableCards} 份。可切换为置灰模式查看原因。`;
+                    if (showAll) messageText = t('filter.allHiddenUnavailable', { scope, count: stats.unavailableCards });
                 }
             }
         }
@@ -6100,8 +7154,8 @@ Object.entries({
             controlBar = document.createElement('div');
             controlBar.id = 'prts-filter-bar';
             controlBar.setAttribute('role', 'group');
-            controlBar.setAttribute('aria-label', 'Better-PRTS-Plus 筛选工具栏');
         }
+        controlBar.setAttribute('aria-label', t('filter.toolbarAria'));
 
         if (searchRow.nextElementSibling !== controlBar) {
             searchRow.parentNode.insertBefore(controlBar, searchRow.nextElementSibling);
@@ -6130,16 +7184,19 @@ Object.entries({
         if (getAccountIds().length < 3) {
             const existing = document.getElementById('btn-account');
             if (existing && existing.tagName !== 'BUTTON') existing.remove();
-            const label = `${getAccountLabel(activeAccountId)} · ${ownedOpsSet.size} 人`;
+            const label = t('account.countChip', { label: getAccountLabel(activeAccountId), count: ownedOpsSet.size });
             accountControl = syncFilterButton({
                 id: 'btn-account', text: label, icon: 'account', disabled: getAccountIds().length === 1,
-                ariaLabel: `当前账号 ${label}${getAccountIds().length === 1 ? '，仅有一个账号' : '，点击切换账号'}`, onClick: cycleAccount
+                ariaLabel: getAccountIds().length === 1
+                    ? t('account.ariaCurrentSingle', { label })
+                    : t('account.ariaCurrentSwitch', { label }),
+                onClick: cycleAccount
             });
         } else {
             accountControl = createAccountSelect('btn-account', activeAccountId, event => switchAccount(Number(event.target.value)));
         }
 
-        const activeSklandSync = getAccountSklandSyncMeta(activeAccountId);
+        const activeSklandSync = isEnglishLocale() ? null : getAccountSklandSyncMeta(activeAccountId);
         let accountSyncChip = document.getElementById('prts-account-sync-chip');
         if (activeSklandSync) {
             if (!accountSyncChip) {
@@ -6157,24 +7214,29 @@ Object.entries({
         }
 
         // (2) 导入按钮
-        const btnImport = syncFilterButton({ id: 'btn-import', text: '导入干员', icon: 'importOperators', onClick: handleImport });
+        const btnImport = syncFilterButton({ id: 'btn-import', text: t('filter.import'), icon: 'importOperators', onClick: handleImport });
         if (btnImport.getAttribute('aria-haspopup') !== 'dialog') btnImport.setAttribute('aria-haspopup', 'dialog');
-        const btnSklandImport = syncFilterButton({ id: 'btn-skland-import', text: '森空岛导入', icon: 'skland', onClick: handleOpenSklandImport });
-        const hasRoster = ownedOpsSet.size > 0;
-        if (btnSklandImport.hidden !== hasRoster) btnSklandImport.hidden = hasRoster;
+        const btnSklandImport = syncFilterButton({ id: 'btn-skland-import', text: t('filter.sklandImport'), icon: 'skland', onClick: handleOpenSklandImport });
+        const hideSklandButton = ownedOpsSet.size > 0 || isEnglishLocale();
+        if (btnSklandImport.hidden !== hideSklandButton) btnSklandImport.hidden = hideSklandButton;
 
         // (3) 模式切换
-        const displayModeText = CONFIG.displayMode === 'GRAY' ? '置灰模式' : '隐藏模式';
+        const displayModeText = CONFIG.displayMode === 'GRAY' ? t('filter.grayMode') : t('filter.hideMode');
         const displayModeIcon = CONFIG.displayMode === 'GRAY' ? 'grayMode' : 'hideMode';
-        const btnSetting = syncFilterButton({ id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE', ariaLabel: `当前为${displayModeText}，点击切换显示模式`, onClick: toggleDisplayMode });
+        const btnSetting = syncFilterButton({
+            id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE',
+            ariaLabel: t('filter.displayModeAria', { mode: displayModeText }), onClick: toggleDisplayMode
+        });
 
-        const btnAny = syncFilterButton({ id: 'btn-any', text: '不限', ariaLabel: '不限阵容',
-            onClick: () => toggleFilter('NONE'), active: CONFIG.filterMode === 'NONE', pressed: CONFIG.filterMode === 'NONE' });
+        const btnAny = syncFilterButton({
+            id: 'btn-any', text: t('filter.any'), ariaLabel: t('filter.anyAria'),
+            onClick: () => toggleFilter('NONE'), active: CONFIG.filterMode === 'NONE', pressed: CONFIG.filterMode === 'NONE'
+        });
 
         // (4) 完美阵容
         const btnPerfect = syncFilterButton({
             id: 'btn-perfect',
-            text: '完美阵容',
+            text: t('filter.perfect'),
             icon: 'perfectSquad',
             onClick: () => toggleFilter('PERFECT'),
             active: CONFIG.filterMode === 'PERFECT',
@@ -6184,21 +7246,21 @@ Object.entries({
         // (5) 允许助战
         const btnSupport = syncFilterButton({
             id: 'btn-support',
-            text: '允许助战',
+            text: t('filter.support'),
             icon: 'support',
             onClick: () => toggleFilter('SUPPORT'),
             active: CONFIG.filterMode === 'SUPPORT',
             pressed: CONFIG.filterMode === 'SUPPORT'
         });
         const btnTraining = syncFilterButton({
-            id: 'btn-training', text: '校验练度', icon: 'trainingCheck',
-            title: '核对作业标注的练度要求；缺少数据时提示“待核验”',
+            id: 'btn-training', text: t('filter.training'), icon: 'trainingCheck',
+            title: t('filter.trainingTitle'),
             onClick: toggleTrainingCheck, active: CONFIG.trainingCheck, pressed: CONFIG.trainingCheck
         });
 
         [
-            ['prts-filter-accounts', '账号、导入与显示模式', [accountControl, btnImport, btnSklandImport, btnSetting]],
-            ['prts-filter-options', '阵容与练度筛选', [btnAny, btnPerfect, btnSupport, btnTraining]]
+            ['prts-filter-accounts', t('filter.groupAccountsAria'), [accountControl, btnImport, btnSklandImport, btnSetting]],
+            ['prts-filter-options', t('filter.groupOptionsAria'), [btnAny, btnPerfect, btnSupport, btnTraining]]
         ].forEach(([id, label, controls], index) => {
             let group = document.getElementById(id);
             if (!group) {
@@ -6206,8 +7268,8 @@ Object.entries({
                 group.id = id;
                 group.className = 'prts-filter-group';
                 group.setAttribute('role', 'group');
-                group.setAttribute('aria-label', label);
             }
+            group.setAttribute('aria-label', label);
             // 原生下拉框展开时，移动它或父节点会关闭菜单并丢失焦点。
             if (mainRow.children[index] !== group) mainRow.insertBefore(group, mainRow.children[index] || null);
             controls.forEach((control, controlIndex) => {
@@ -6781,7 +7843,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             content.appendChild(descContainer.firstChild);
         }
         if (content.textContent.trim() === '') {
-            content.textContent = '暂无文字描述';
+            content.textContent = typeof t === 'function' ? t('card.noDescription') : '暂无文字描述';
         }
         descContainer.appendChild(content);
     }
@@ -6803,9 +7865,9 @@ ${formatSklandImportSummary(summary)}`, 'success');
             linkBtn.target = "_blank";
             linkBtn.rel = "noopener noreferrer";
             linkBtn.className = 'prts-bili-link';
-            linkBtn.setAttribute('aria-label', '打开参考视频');
+            linkBtn.setAttribute('aria-label', typeof t === 'function' ? t('card.openVideoAria') : '打开参考视频');
             linkBtn.appendChild(createPrtsIcon('playVideo'));
-            linkBtn.appendChild(document.createTextNode('参考视频'));
+            linkBtn.appendChild(document.createTextNode(typeof t === 'function' ? t('card.refVideo') : '参考视频'));
             linkBtn.onclick = (e) => e.stopPropagation();
 
             btnContainer.appendChild(linkBtn);
@@ -6826,7 +7888,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         descContainer.classList.remove('grow');
         descContainer.style.width = '100%';
         descContainer.tabIndex = 0;
-        descContainer.setAttribute('aria-label', '作业描述');
+        descContainer.setAttribute('aria-label', typeof t === 'function' ? t('card.descriptionAria') : '作业描述');
         descContainer.onclick = event => {
             if (!event.target.closest('a, button')) descContainer.classList.add('prts-desc-dismissed');
         };
@@ -6897,7 +7959,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
     function applyStageFilter(stageName) {
         const filter = getStageFilter();
         if (!filter) {
-            showPrtsToast('无法应用关卡筛选', 'error', '请刷新页面后重试');
+            showPrtsToast(
+                typeof t === 'function' ? t('card.cannotFilterStage') : '无法应用关卡筛选',
+                'error',
+                typeof t === 'function' ? t('card.cannotFilterStageDetail') : '请刷新页面后重试'
+            );
             return false;
         }
         // 原站筛选器只列出普通关卡，突袭和磨难作业也应选中对应的普通关卡。
@@ -6941,7 +8007,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             target.setAttribute('role', 'button');
             target.setAttribute('tabindex', '0');
             const label = badge?.textContent || levelTag?.querySelector('.inline-block.font-bold.my-auto')?.textContent || stageName;
-            target.setAttribute('aria-label', `筛选关卡：${label}`);
+            target.setAttribute('aria-label', typeof t === 'function' ? t('card.filterStageAria', { label }) : `筛选关卡：${label}`);
             target.onclick = event => {
                 if (!CONFIG.clickStageFilter) return;
                 event.preventDefault();
@@ -6957,7 +8023,10 @@ ${formatSklandImportSummary(summary)}`, 'success');
     function replaceCardOperatorAvatars(cardInner) {
         if (!CONFIG.operatorAvatars) return;
         const labelDiv = Array.from(cardInner.querySelectorAll('div'))
-            .find(div => div.textContent.trim() === '干员/干员组');
+            .find(div => {
+                const text = div.textContent.trim();
+                return text === '干员/干员组' || text === 'Operators/Groups';
+            });
 
         if (labelDiv) {
             const tagsContainer = labelDiv.nextElementSibling;
@@ -6976,22 +8045,33 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
                     const rawText = tag.textContent.trim();
                     const cleanText = rawText.replace(/^\[|\]$/g, '');
-                    const parts = cleanText.split(/\s+/);
-                    const nameKey = parts[0];
-                    const extraInfo = parts[1] || "";
+                    const parsed = typeof parseOperatorTagText === 'function'
+                        ? parseOperatorTagText(rawText)
+                        : (() => {
+                            const parts = cleanText.split(/\s+/);
+                            const nameKey = parts[0] || '';
+                            const id = OP_ID_MAP[nameKey] || '';
+                            return { nameKey, extraInfo: parts[1] || '', id, cnName: id ? nameKey : '' };
+                        })();
+                    const nameKey = parsed.nameKey;
+                    const extraInfo = parsed.extraInfo || '';
+                    const opId = parsed.id;
+                    const cnName = parsed.cnName || nameKey;
+                    const displayName = opId && typeof getOperatorDisplayName === 'function'
+                        ? getOperatorDisplayName(cnName)
+                        : nameKey;
 
                     let newItem = null;
 
-                    if (OP_ID_MAP[nameKey]) {
-                        const opId = OP_ID_MAP[nameKey];
+                    if (opId) {
                         newItem = document.createElement('div');
                         newItem.className = 'prts-op-item';
                         const img = document.createElement('img');
                         img.src = `/assets/operator-avatars/webp96/${opId}.webp`;
                         img.className = 'prts-op-img';
                         img.loading = "lazy";
-                        img.alt = nameKey;
-                        newItem.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
+                        img.alt = cnName;
+                        newItem.title = `${displayName}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('aria-label', newItem.title);
                         newItem.appendChild(img);
                     } else if (nameKey.length > 0) {
@@ -7013,15 +8093,15 @@ ${formatSklandImportSummary(summary)}`, 'success');
                     if (!newItem) return;
 
                     const interactiveWrapper = tag.closest(BP_SELECTORS.popoverTarget);
+                    const tooltipText = `${opId ? displayName : nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                     if (interactiveWrapper) {
                         if (!interactiveWrapper.hasAttribute('tabindex')) interactiveWrapper.tabIndex = 0;
-                        interactiveWrapper.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
+                        interactiveWrapper.title = tooltipText;
                         interactiveWrapper.setAttribute('aria-label', interactiveWrapper.title);
                         grid.appendChild(interactiveWrapper);
                         interactiveWrapper.replaceChildren();
                         interactiveWrapper.appendChild(newItem);
                     } else {
-                        const tooltipText = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('data-prts-tooltip', tooltipText);
                         newItem.tabIndex = 0;
                         grid.appendChild(newItem);
@@ -7038,14 +8118,15 @@ ${formatSklandImportSummary(summary)}`, 'success');
         if (CONFIG.operatorAvatars) {
             document.querySelectorAll('.prts-op-text').forEach(item => {
                 const name = item.firstChild?.textContent.trim();
-                const id = OP_ID_MAP[name];
+                const id = typeof resolveOperatorIdByText === 'function' ? resolveOperatorIdByText(name) : OP_ID_MAP[name];
                 if (!id) return;
+                const cnName = (typeof OP_ID_TO_NAME !== 'undefined' && OP_ID_TO_NAME[id]) || name;
                 const skill = item.querySelector('.prts-op-skill');
                 const img = document.createElement('img');
                 img.src = `/assets/operator-avatars/webp96/${id}.webp`;
                 img.className = 'prts-op-img';
                 img.loading = 'lazy';
-                img.alt = name;
+                img.alt = cnName;
                 item.classList.replace('prts-op-text', 'prts-op-item');
                 item.replaceChildren(img);
                 if (skill) item.appendChild(skill);
@@ -7075,27 +8156,42 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
         const text = content.innerText.trim();
         const cleanText = text.replace(/^->\s*/, '');
-        const firstWord = cleanText.split(/[\s,，]+/)[0];
-        const isSingleOperator = OP_ID_MAP[firstWord];
+        const firstEntry = cleanText.split(/[,，]/)[0].trim();
+        const firstParsed = typeof parseOperatorTagText === 'function'
+            ? parseOperatorTagText(firstEntry)
+            : (() => {
+                const firstWord = firstEntry.split(/\s+/)[0] || '';
+                return { id: OP_ID_MAP[firstWord] || '' };
+            })();
+        const isSingleOperator = Boolean(firstParsed.id);
         const hasOperatorSeparator = text.includes(',') || text.includes('，');
 
         if (!text.startsWith('->') && !hasOperatorSeparator && !isSingleOperator) return;
 
         const rawList = cleanText.split(/[,，]\s*/);
-        const validOps =[];
+        const validOps = [];
         let hasUnknownOps = false;
 
         rawList.forEach(entry => {
-            const parts = entry.trim().split(/\s+/);
-            const name = parts[0];
-            const skill = parts[1] || "";
-            if (!name) return;
+            const trimmed = entry.trim();
+            if (!trimmed) return;
+            const parsed = typeof parseOperatorTagText === 'function'
+                ? parseOperatorTagText(trimmed)
+                : (() => {
+                    const parts = trimmed.split(/\s+/);
+                    const name = parts[0] || '';
+                    const id = OP_ID_MAP[name] || '';
+                    return { nameKey: name, extraInfo: parts[1] || '', id, cnName: id ? name : '' };
+                })();
+            if (!parsed.nameKey) return;
 
-            if (OP_ID_MAP[name]) {
-                validOps.push({ name: name, id: OP_ID_MAP[name], skill: skill });
+            if (parsed.id) {
+                const cnName = parsed.cnName || parsed.nameKey;
+                const displayName = typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(cnName) : cnName;
+                validOps.push({ name: displayName, cnName, id: parsed.id, skill: parsed.extraInfo || '' });
             } else {
                 hasUnknownOps = true;
-                reportUnknownOperatorName(name, { source: 'popover', example: cleanText });
+                reportUnknownOperatorName(parsed.nameKey, { source: 'popover', example: cleanText });
             }
         });
 
@@ -7107,14 +8203,17 @@ ${formatSklandImportSummary(summary)}`, 'success');
             validOps.forEach(op => {
                 const item = document.createElement('div');
                 item.className = 'prts-popover-item';
-                item.title = `${op.name} ${op.skill ? '(技能 ' + op.skill + ')' : ''}`;
+                const skillText = op.skill
+                    ? ` (${typeof t === 'function' ? t('card.popoverSkill', { skill: op.skill }) : `技能 ${op.skill}`})`
+                    : '';
+                item.title = `${op.name}${skillText}`;
                 item.tabIndex = 0;
                 item.setAttribute('aria-label', item.title);
 
                 const img = document.createElement('img');
                 img.src = `/assets/operator-avatars/webp96/${op.id}.webp`;
                 img.className = 'prts-popover-img';
-                img.alt = op.name;
+                img.alt = op.cnName;
 
                 item.appendChild(img);
                 if (op.skill) {
@@ -7135,19 +8234,20 @@ ${formatSklandImportSummary(summary)}`, 'success');
     function createDialogTag(text) {
         const tag = document.createElement('span');
         tag.classList.add('prts-dialog-tag');
+        const tr = (key, fallback) => typeof t === 'function' ? t(key) : fallback;
 
-        if (text.includes('升级') || text.includes('优化') || text.includes('更新')) {
+        if (text.includes('升级') || text.includes('优化') || text.includes('更新') || /update|upgrade|improv|optimiz/i.test(text)) {
             tag.classList.add('prts-tag-update');
-            tag.textContent = '更新';
-        } else if (text.includes('修复') || text.includes('问题') || text.includes('Bug')) {
+            tag.textContent = tr('tag.update', '更新');
+        } else if (text.includes('修复') || text.includes('问题') || /bug|fix|issue|maint/i.test(text)) {
             tag.classList.add('prts-tag-fix');
-            tag.textContent = '维护';
-        } else if (text.includes('活动') || text.includes('关卡')) {
+            tag.textContent = tr('tag.fix', '维护');
+        } else if (text.includes('活动') || text.includes('关卡') || /event|stage/i.test(text)) {
             tag.classList.add('prts-tag-event');
-            tag.textContent = '活动';
+            tag.textContent = tr('tag.event', '活动');
         } else {
             tag.classList.add('prts-tag-note');
-            tag.textContent = '通知';
+            tag.textContent = tr('tag.note', '通知');
         }
 
         return tag;
@@ -7159,7 +8259,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         if (!dialog || dialog.dataset.contentOptimized) return;
 
         const title = dialog.querySelector(BP_SELECTORS.heading);
-        if (title && title.innerText.includes('公告')) {
+        if (title && (title.innerText.includes('公告') || /announcement/i.test(title.innerText))) {
             const contentBody = dialog.querySelector('.markdown-body');
             if (contentBody) {
                 const headers = contentBody.querySelectorAll('h2');
@@ -7178,17 +8278,18 @@ ${formatSklandImportSummary(summary)}`, 'success');
     let activityShortcutsFilterValue = null;
 
     function setActivityPreview(enabled) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         if (enabled) {
             const levels = (getStageFilter()?.levels || []).filter(level => level.catOne === '活动关卡');
             const names = [...new Set(levels.filter(level => /^[A-Z\d]+-(?:(?:EX|S)-)?\d+$/.test(level.catThree))
                 .map(level => level.catTwo))].slice(0, 2);
             if (!names.length) {
-                showPrtsToast('暂时无法模拟活动', 'warning', '请在作业列表加载关卡后重试。');
+                showPrtsToast(tr('activity.previewUnavailable', '暂时无法模拟活动'), 'warning', tr('activity.previewUnavailableDetail', '请在作业列表加载关卡后重试。'));
                 return;
             }
             const now = Math.floor(Date.now() / 1000);
             activityPreview = names.map((name, index) => ({
-                id: `diagnostic-preview-${index}`, name: `模拟活动 · ${name}`, startTime: now, endTime: now + 3600,
+                id: `diagnostic-preview-${index}`, name: tr('activity.previewName', `模拟活动 · ${name}`, { name }), startTime: now, endTime: now + 3600,
                 groups: [['NORMAL', /^[A-Z\d]+-\d+$/], ['EX', /-EX-\d+$/], ['S', /-S-\d+$/]].map(([kind, pattern]) => ({
                     id: `preview-${kind}`, name: '', kind, startTime: now + (kind === 'S' ? 60 : 0), endTime: now + 3600,
                     stages: levels.filter(level => level.catTwo === name && pattern.test(level.catThree))
@@ -7198,7 +8299,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         } else activityPreview = null;
         const button = document.getElementById('prts-activity-preview');
         if (button) {
-            button.textContent = activityPreview ? '结束模拟活动' : '模拟活动';
+            button.textContent = activityPreview ? tr('settings.activityPreviewEnd', '结束模拟活动') : tr('settings.activityPreview', '模拟活动');
             button.setAttribute('aria-pressed', String(Boolean(activityPreview)));
         }
         if (activityPreview) activityShortcutsExpanded = true;
@@ -7215,7 +8316,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
     }
 
     function formatActivityTime(timestamp) {
-        return new Intl.DateTimeFormat('zh-CN', {
+        const locale = typeof isEnglishLocale === 'function' && isEnglishLocale() ? 'en-US' : 'zh-CN';
+        return new Intl.DateTimeFormat(locale, {
             timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
         }).format(new Date(timestamp * 1000));
     }
@@ -7232,6 +8334,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
     }
 
     function syncActivityShortcuts(restoreExpanded = false) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         let panel = document.getElementById('prts-activity-shortcuts');
         const filter = (CONFIG.activityShortcuts || activityPreview) && !isFilterDisabledPage() ? getStageFilter() : null;
         const activities = filter ? getActiveActivities(activityPreview || activitySchedule) : [];
@@ -7244,12 +8347,12 @@ ${formatSklandImportSummary(summary)}`, 'success');
         if (!panel) {
             panel = document.createElement('aside');
             panel.id = 'prts-activity-shortcuts';
-            panel.setAttribute('aria-label', '活动关卡快捷筛选');
+            panel.setAttribute('aria-label', tr('activity.panelAria', '活动关卡快捷筛选'));
             const details = document.createElement('details');
             activityShortcutsExpanded ??= window.innerWidth >= 640;
             details.open = activityShortcutsExpanded;
             const summary = document.createElement('summary');
-            summary.textContent = '活动关卡';
+            summary.textContent = tr('activity.title', '活动关卡');
             summary.onclick = () => { activityShortcutsExpanded = !details.open; };
             details.appendChild(summary);
             const content = document.createElement('div');
@@ -7259,7 +8362,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             picker.appendChild(document.createElement('span'));
             const select = document.createElement('select');
             select.className = 'prts-account-select';
-            select.setAttribute('aria-label', '切换活动');
+            select.setAttribute('aria-label', tr('activity.switchAria', '切换活动'));
             select.onchange = () => {
                 activityShortcutsSelectedId = select.value;
                 syncActivityShortcuts();
@@ -7272,8 +8375,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
             details.appendChild(content);
             panel.appendChild(details);
             panel.appendChild(createPrtsButton({
-                className: 'prts-btn prts-activity-close', icon: 'close', ariaLabel: '关闭活动关卡快捷筛选',
-                title: '关闭后可在设置 → 页面增强中恢复', onClick: () => {
+                className: 'prts-btn prts-activity-close', icon: 'close', ariaLabel: tr('activity.closeAria', '关闭活动关卡快捷筛选'),
+                title: tr('activity.closeTitle', '关闭后可在设置 → 页面增强中恢复'), onClick: () => {
                     if (activityPreview) {
                         setActivityPreview(false);
                         document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
@@ -7285,13 +8388,13 @@ ${formatSklandImportSummary(summary)}`, 'success');
                         saveConfig();
                     } catch {
                         CONFIG.activityShortcuts = previous;
-                        showPrtsToast('活动浮窗关闭失败', 'error', '已保留浮窗，请重试。');
+                        showPrtsToast(tr('activity.closeFailed', '活动浮窗关闭失败'), 'error', tr('activity.closeFailedDetail', '已保留浮窗，请重试。'));
                         return;
                     }
                     refreshAccountControls();
                     panel.remove();
                     document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
-                    showPrtsToast('已关闭活动关卡快捷筛选', 'info', '可在设置 → 页面增强中重新开启。');
+                    showPrtsToast(tr('activity.closedToast', '已关闭活动关卡快捷筛选'), 'info', tr('activity.closedDetail', '可在设置 → 页面增强中重新开启。'));
                 }
             }));
             document.body.appendChild(panel);
@@ -7307,10 +8410,12 @@ ${formatSklandImportSummary(summary)}`, 'success');
         }
         activityShortcutsSelectedId = activity.id;
         activityShortcutsFilterValue = filter.value;
-        panel.querySelector('summary').textContent = activities.length > 1 ? `活动关卡 · ${activities.length}` : '活动关卡';
+        panel.querySelector('summary').textContent = activities.length > 1
+            ? tr('activity.titleCount', `活动关卡 · ${activities.length}`, { count: activities.length })
+            : tr('activity.title', '活动关卡');
         const picker = panel.querySelector('.prts-activity-picker');
         picker.hidden = activities.length < 2;
-        picker.querySelector('span').textContent = `进行中活动（${activities.length}）`;
+        picker.querySelector('span').textContent = tr('activity.ongoingCount', `进行中活动（${activities.length}）`, { count: activities.length });
         const select = picker.querySelector('select');
         const optionsSignature = JSON.stringify(activities.map(item => [item.id, item.name]));
         if (select.dataset.signature !== optionsSignature) {
@@ -7335,24 +8440,28 @@ ${formatSklandImportSummary(summary)}`, 'success');
             body.appendChild(heading);
             const end = document.createElement('p');
             end.className = 'prts-activity-time';
-            end.textContent = `至 ${formatActivityTime(activity.endTime)}（北京时间）`;
+            const endTime = formatActivityTime(activity.endTime);
+            end.textContent = tr('activity.untilTime', `至 ${endTime}（北京时间）`, { time: endTime });
             body.appendChild(end);
             for (const group of activity.groups) {
                 const section = document.createElement('section');
                 const title = document.createElement('h3');
-                const label = { NORMAL: '普通关', EX: 'EX 关', S: 'S 关', OTHER: '特殊关' }[group.kind];
+                const defaultKinds = { NORMAL: '普通关', EX: 'EX 关', S: 'S 关', OTHER: '特殊关' };
+                const label = tr(`activity.kind.${group.kind}`, defaultKinds[group.kind]);
                 title.textContent = `${label}${group.name ? ` · ${group.name}` : ''}`;
                 section.appendChild(title);
                 const status = document.createElement('p');
                 status.className = 'prts-activity-time';
-                status.textContent = group.state === 'upcoming' ? `${formatActivityTime(group.startTime)} 开放（北京时间）`
-                    : group.state === 'ended' ? '已结束' : '已开放';
+                const startTime = formatActivityTime(group.startTime);
+                status.textContent = group.state === 'upcoming'
+                    ? tr('activity.opensAt', `${startTime} 开放（北京时间）`, { time: startTime })
+                    : group.state === 'ended' ? tr('activity.ended', '已结束') : tr('activity.open', '已开放');
                 section.appendChild(status);
                 const buttons = document.createElement('div');
                 buttons.className = 'prts-activity-stages';
                 for (const stage of group.stages) {
                     const button = createPrtsButton({
-                        text: stage.code, ariaLabel: `筛选关卡：${stage.code} ${stage.name}`,
+                        text: stage.code, ariaLabel: tr('activity.stageAria', `筛选关卡：${stage.code} ${stage.name}`, { code: stage.code, name: stage.name }),
                         onClick: () => {
                             const now = Math.floor(Date.now() / 1000);
                             if ((!CONFIG.activityShortcuts && !activityPreview) || now < group.startTime || now > group.endTime) {
@@ -7378,8 +8487,9 @@ ${formatSklandImportSummary(summary)}`, 'success');
             const level = levels.get(stage.id) || levels.get(stage.levelId);
             button.dataset.stageId = level?.stageId || stage.id;
             button.disabled = group.state !== 'open' || !level;
-            button.title = `${stage.name}${group.state === 'upcoming' ? ' · 尚未开放'
-                : group.state === 'ended' ? ' · 已结束' : !level ? ' · 作业站尚未收录' : ''}`;
+            button.title = `${stage.name}${group.state === 'upcoming' ? tr('activity.stageUpcoming', ' · 尚未开放')
+                : group.state === 'ended' ? tr('activity.stageEnded', ' · 已结束')
+                : !level ? tr('activity.stageUnlisted', ' · 作业站尚未收录') : ''}`;
             button.setAttribute('aria-pressed', String(Boolean(level) && filter.value === level.stageId));
         });
         if (focusedStage) {
@@ -7449,7 +8559,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             const hint = document.createElement('span');
             hint.className = 'prts-training-toggle';
             hint.setAttribute('aria-hidden', 'true');
-            hint.textContent = '详情';
+            hint.textContent = t('card.details');
             heading.appendChild(hint);
         } else {
             label.appendChild(heading);
@@ -7468,9 +8578,12 @@ ${formatSklandImportSummary(summary)}`, 'success');
     }
 
     function appendTrainingComparisons(content, issues, expanded) {
+        const colItem = t('card.colItem');
+        const colCurrent = t('card.colCurrent');
+        const colRequired = t('card.colRequired');
         const columns = document.createElement('div');
         columns.className = 'prts-training-columns';
-        for (const title of ['项目', '当前', '作业要求']) {
+        for (const title of [colItem, colCurrent, colRequired]) {
             const column = document.createElement('span');
             column.textContent = title;
             columns.appendChild(column);
@@ -7486,7 +8599,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 extra.className = 'prts-training-more';
                 extra.open = Boolean(expanded);
                 const summary = document.createElement('summary');
-                summary.textContent = `还有 ${issues.length - 2} 项，展开查看`;
+                summary.textContent = t('card.moreIssues', { count: issues.length - 2 });
                 extra.appendChild(summary);
                 content.appendChild(extra);
             }
@@ -7494,11 +8607,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
             section.className = 'prts-training-operator';
             const name = document.createElement('div');
             name.className = 'prts-training-name';
-            name.textContent = operator.name;
+            name.textContent = typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(operator.name) : operator.name;
             if (operator.group) {
                 const group = document.createElement('span');
                 group.className = 'prts-training-group';
-                group.textContent = `干员组：${operator.group}`;
+                group.textContent = t('card.groupLabel', { name: operator.group });
                 name.appendChild(group);
             }
             section.appendChild(name);
@@ -7506,14 +8619,14 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 const row = document.createElement('div');
                 row.className = `prts-training-row prts-training-${issue.status}`;
                 for (const [className, value, title] of [
-                    ['prts-training-field', issue.label, '项目'],
-                    ['prts-training-current', issue.current, '当前'],
-                    ['prts-training-required', issue.required, '作业要求']
+                    ['prts-training-field', issue.label, colItem],
+                    ['prts-training-current', issue.current, colCurrent],
+                    ['prts-training-required', issue.required, colRequired]
                 ]) {
                     const cell = document.createElement('span');
                     cell.className = className;
                     cell.textContent = value;
-                    cell.setAttribute('aria-label', `${title}：${value}`);
+                    cell.setAttribute('aria-label', t('card.colAria', { title, value }));
                     row.appendChild(cell);
                 }
                 section.appendChild(row);
@@ -7542,7 +8655,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 const label = cardInner.querySelector('.prts-status-label') || document.createElement('div');
                 label.onclick = null;
                 label.onkeydown = null;
-                updateStatusLabel(label, 'prts-status-label prts-label-support', 'pending', '作业数据待核验');
+                updateStatusLabel(label, 'prts-status-label prts-label-support', 'pending', t('card.dataPending'));
                 if (!label.parentElement) cardInner.appendChild(label);
             }
             return diagnostics;
@@ -7640,21 +8753,22 @@ ${formatSklandImportSummary(summary)}`, 'success');
         let labelText = '';
         let iconText = '';
         let newClass = 'prts-status-label';
+        const displayOp = op => (typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(op) : op);
 
         if (CONFIG.filterMode === 'SUPPORT' && missingCount === 1) {
             newClass += ' prts-label-support';
-            const name = missingOps[0];
+            const name = displayOp(missingOps[0]);
             iconText = 'support';
-            labelText = `需助战：${name}`;
+            labelText = t('card.needSupport', { name });
         } else if (missingCount > 0) {
             newClass += ' prts-label-missing';
-            const listStr = missingOps.slice(0, 3).join('、') + (missingCount > 3 ? '…' : '');
+            const listStr = formatListJoin(missingOps.slice(0, 3).map(displayOp)) + (missingCount > 3 ? '…' : '');
             iconText = lowTraining.length ? 'lowTraining' : 'missingOperators';
-            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人：${listStr}`;
+            labelText = t(lowTraining.length ? 'card.lowTrainingCount' : 'card.missingCount', { count: missingCount, list: listStr });
         }
         if (CONFIG.trainingCheck) {
-            if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
-            if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}未标注练度`;
+            if (!labelText && unknownTraining.length) labelText = t('card.trainingPending', { count: unknownTraining.length });
+            if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}${t('card.unmarkedTraining')}`;
         }
         if (!iconText) {
             iconText = lowTraining.length ? 'lowTraining' : unknownTraining.length ? 'pending' : 'unmarkedTraining';
@@ -7827,7 +8941,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
     function syncOperatorMatchingSettings(hidden = CONFIG.hideOperatorMatchingSettings) {
         document.querySelectorAll('button.bp4-button, button.bp6-button').forEach(button => {
-            if (button.textContent.trim() !== '干员匹配设置') return;
+            const label = button.textContent.trim();
+            if (label !== '干员匹配设置' && label !== 'Operator Match Settings') return;
             button.style.display = hidden ? 'none' : '';
             const group = button.parentElement;
             if (group?.matches('div.flex.flex-wrap.items-center.gap-1')) {
@@ -7840,7 +8955,26 @@ ${formatSklandImportSummary(summary)}`, 'success');
         document.body?.classList.toggle('prts-site-redesign', isPrtsHost() && CONFIG.siteRedesign);
     }
 
+    let lastRenderedLanguage = null;
+
+    function syncUiLanguageChange() {
+        if (typeof getActiveLanguage !== 'function') return;
+        const current = getActiveLanguage();
+        if (lastRenderedLanguage === null) {
+            lastRenderedLanguage = current;
+            return;
+        }
+        if (current === lastRenderedLanguage) return;
+        lastRenderedLanguage = current;
+        document.getElementById('prts-float-container')?.remove();
+        document.getElementById('prts-activity-shortcuts')?.remove();
+        document.getElementById('prts-filter-results')?.remove();
+        document.getElementById('prts-compat-debug-panel')?.remove();
+        requestFilterUpdate({ scope: 'match', forceFull: true });
+    }
+
     function syncPageScaffold(restoreActivityExpansion = false) {
+        syncUiLanguageChange();
         syncFollowedAuthors(restoreActivityExpansion);
         syncSiteRedesign();
         applySidebarCollapse();
@@ -7911,7 +9045,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
             const title = document.createElement('div');
             title.className = 'prts-compat-debug-title';
-            title.textContent = '兼容诊断';
+            title.textContent = t('diag.title');
 
             const summary = document.createElement('div');
             summary.className = 'prts-compat-debug-summary';
@@ -7928,10 +9062,15 @@ ${formatSklandImportSummary(summary)}`, 'success');
         const diagnostics = getCompatibilityDiagnostics();
         const summary = panel.querySelector('.prts-compat-debug-summary');
         const meta = panel.querySelector('.prts-compat-debug-meta');
-        const timeText = diagnostics.updatedAt ? new Date(diagnostics.updatedAt).toLocaleTimeString() : '未刷新';
+        const timeText = diagnostics.updatedAt ? new Date(diagnostics.updatedAt).toLocaleTimeString() : t('diag.unrefreshed');
 
         if (summary) {
-            summary.textContent = `卡片 ${diagnostics.totalCards} · Fiber ${diagnostics.fiberCards} · fallback ${diagnostics.fallbackCards} · 无有效数据 ${diagnostics.noDataCards}`;
+            summary.textContent = t('diag.summary', {
+                total: diagnostics.totalCards,
+                fiber: diagnostics.fiberCards,
+                fallback: diagnostics.fallbackCards,
+                noData: diagnostics.noDataCards
+            });
         }
         if (meta) {
             meta.textContent = `${diagnostics.route || '/'} · ${timeText}`;
@@ -8123,10 +9262,10 @@ ${formatSklandImportSummary(summary)}`, 'success');
             syncMeta.className = 'prts-account-sync-meta';
             button.appendChild(syncMeta);
             row.appendChild(button);
-            const rename = createPrtsButton({ className: 'prts-account-rename', text: '改名', onClick: () => renameAccount(id) });
+            const rename = createPrtsButton({ className: 'prts-account-rename', text: typeof t === 'function' ? t('common.rename') : '改名', onClick: () => renameAccount(id) });
             row.appendChild(rename);
             const remove = createPrtsButton({
-                className: 'prts-account-rename prts-account-delete', text: '删除',
+                className: 'prts-account-rename prts-account-delete', text: typeof t === 'function' ? t('common.delete') : '删除',
                 disabled: ids.length <= 1, onClick: () => removeAccount(id)
             });
             row.appendChild(remove);
@@ -8137,6 +9276,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
     function createFloatingBall() {
         if (document.getElementById('prts-float-container')) return;
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
+        const enMode = typeof isEnglishLocale === 'function' && isEnglishLocale();
 
         const container = document.createElement('div');
         container.id = 'prts-float-container';
@@ -8144,8 +9285,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'prts-float-btn';
-        btn.title = "脚本设置（可拖拽）";
-        btn.setAttribute('aria-label', '打开脚本设置面板，可拖拽');
+        btn.title = tr('settings.floatTitle', '脚本设置（可拖拽）');
+        btn.setAttribute('aria-label', tr('settings.floatAria', '打开脚本设置面板，可拖拽'));
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-controls', 'prts-settings-panel');
         btn.style.touchAction = 'none';
@@ -8155,17 +9296,17 @@ ${formatSklandImportSummary(summary)}`, 'success');
         panel.id = 'prts-settings-panel';
         panel.className = 'prts-settings-panel';
         panel.setAttribute('role', 'region');
-        panel.setAttribute('aria-label', 'Better-PRTS-Plus 设置');
+        panel.setAttribute('aria-label', tr('settings.panelAria', 'Better-PRTS-Plus 设置'));
 
         const title = document.createElement('div');
         title.className = 'prts-panel-title';
         const titleText = document.createElement('button');
         titleText.type = 'button';
         titleText.className = 'prts-settings-heading';
-        titleText.textContent = '设置';
+        titleText.textContent = tr('settings.heading', '设置');
         title.appendChild(titleText);
         title.appendChild(createPrtsButton({
-            className: 'prts-btn prts-settings-close', icon: 'close', ariaLabel: '关闭脚本设置面板',
+            className: 'prts-btn prts-settings-close', icon: 'close', ariaLabel: tr('settings.closeAria', '关闭脚本设置面板'),
             onClick: () => {
                 setFloatOpen(false);
                 btn.focus({ preventScroll: true });
@@ -8217,7 +9358,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             heading.textContent = label;
             head.appendChild(heading);
             const close = createPrtsButton({
-                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: '返回', ariaLabel: `收起${label}`,
+                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: tr('common.back', '返回'), ariaLabel: tr('settings.collapseAria', `收起${label}`, { label }),
                 onClick: () => setSubmenuOpen(parent)
             });
             head.appendChild(close);
@@ -8243,37 +9384,38 @@ ${formatSklandImportSummary(summary)}`, 'success');
             submenus.push(submenu);
             return submenu;
         };
-        const cards = createSubmenu('cards', '作业卡片', 'cards');
-        const pageEnhancements = createSubmenu('page', '页面增强', 'pageEnhancements');
-        const blacklist = createSubmenu('blacklist', '黑名单', 'blockUsers');
+        const cards = createSubmenu('cards', tr('settings.groupCards', '作业卡片'), 'cards');
+        const pageEnhancements = createSubmenu('page', tr('settings.groupPage', '页面增强'), 'pageEnhancements');
+        const blacklist = createSubmenu('blacklist', tr('settings.groupBlacklist', '黑名单'), 'blockUsers');
         blacklist.close.id = 'prts-blacklist-close';
-        const accounts = createSubmenu('accounts', '账号与数据', 'accounts');
-        const about = createSubmenu('about', '关于', 'about');
-        const diagnostics = createSubmenu('diagnostics', '诊断', 'compatDebug');
+        const accounts = createSubmenu('accounts', tr('settings.groupAccounts', '账号与数据'), 'accounts');
+        const about = createSubmenu('about', tr('settings.groupAbout', '关于'), 'about');
+        const diagnostics = createSubmenu('diagnostics', tr('settings.groupDiagnostics', '诊断'), 'compatDebug');
         const aboutContent = about.body;
         const aboutName = document.createElement('h3');
         aboutName.className = 'prts-about-name';
-        aboutName.textContent = 'Better-PRTS-Plus';
+        aboutName.textContent = enMode ? 'Better-PRTS-Plus (Global / EN)' : 'Better-PRTS-Plus';
         const aboutVersion = document.createElement('p');
         aboutVersion.className = 'prts-about-version';
-        aboutVersion.textContent = `当前版本 ${GM_info.script.version}`;
+        aboutVersion.textContent = tr('settings.aboutVersion', `当前版本 ${GM_info.script.version}`, { version: GM_info.script.version });
         const aboutDescription = document.createElement('p');
         aboutDescription.className = 'prts-about-description';
-        aboutDescription.textContent = '按持有干员和练度筛选 PRTS Plus 作业，支持多账号管理和页面显示调整。';
+        aboutDescription.textContent = tr('settings.aboutDesc', '按持有干员和练度筛选 PRTS Plus 作业，支持多账号管理和页面显示调整。');
         const aboutCredits = document.createElement('p');
         aboutCredits.className = 'prts-about-credits';
-        aboutCredits.textContent = '作者：一只摆烂的42（ntgmc）\n开源协议：GPL-3.0\n感谢 PRTS Plus 提供作业平台。';
+        aboutCredits.textContent = tr('settings.aboutCredits', '作者：一只摆烂的42（ntgmc）\n开源协议：GPL-3.0\n感谢 PRTS Plus 提供作业平台。');
         aboutContent.appendChild(aboutName);
         aboutContent.appendChild(aboutVersion);
         aboutContent.appendChild(aboutDescription);
         aboutContent.appendChild(aboutCredits);
         const aboutLinks = document.createElement('div');
         aboutLinks.className = 'prts-about-links';
+        const forkRepoUrl = typeof FORK_REPO_URL === 'string' ? FORK_REPO_URL : 'https://github.com/trzeszczu/Better-PRTS-Plus';
         [
-            ['项目主页', 'https://github.com/ntgmc/Better-PRTS-Plus'],
-            ['使用说明', 'https://github.com/ntgmc/Better-PRTS-Plus/blob/main/README.md'],
-            ['问题反馈', 'https://github.com/ntgmc/Better-PRTS-Plus/issues'],
-            ['更新记录', SCRIPT_RELEASE_URL]
+            [tr('settings.linkHomepage', '项目主页'), forkRepoUrl],
+            [tr('settings.linkGuide', '使用说明'), `${forkRepoUrl}/blob/main/README.md`],
+            [tr('settings.linkIssues', '问题反馈'), `${forkRepoUrl}/issues`],
+            [tr('settings.linkReleases', '更新记录'), SCRIPT_RELEASE_URL]
         ].forEach(([text, url]) => {
             const link = document.createElement('a');
             link.className = 'prts-btn';
@@ -8291,10 +9433,10 @@ ${formatSklandImportSummary(summary)}`, 'success');
         const reloadStatus = document.createElement('div');
         reloadStatus.setAttribute('role', 'status');
         reloadStatus.setAttribute('aria-live', 'polite');
-        reloadStatus.textContent = '已保存，刷新后生效';
+        reloadStatus.textContent = tr('settings.reloadNotice', '已保存，刷新后生效');
         reloadNotice.appendChild(reloadStatus);
         reloadNotice.appendChild(createPrtsButton({
-            text: '立即刷新', icon: 'reload', onClick: () => location.reload()
+            text: tr('settings.reloadNow', '立即刷新'), icon: 'reload', onClick: () => location.reload()
         }));
         panel.appendChild(reloadNotice);
 
@@ -8327,10 +9469,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
         Object.entries(CONFIG_DEFINITIONS).forEach(([key, definition]) => {
             if (!definition.group) return;
             const target = groupContents[definition.group];
+            const configLabel = typeof getConfigLabel === 'function' ? getConfigLabel(key, definition) : definition.label;
             if (definition.group === '脚本更新') {
                 const groupTitle = document.createElement('div');
                 groupTitle.className = 'prts-panel-title';
-                groupTitle.textContent = definition.group;
+                groupTitle.textContent = tr('settings.groupUpdates', definition.group);
                 target.appendChild(groupTitle);
             }
             const onChange = value => {
@@ -8342,7 +9485,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 } catch {
                     CONFIG[key] = previous;
                     refreshAccountControls();
-                    error.textContent = `未能保存“${definition.label}”，已恢复原设置。请重试。`;
+                    error.textContent = tr('settings.saveError', `未能保存“${configLabel}”，已恢复原设置。请重试。`, { label: configLabel });
                     error.hidden = false;
                     error.scrollIntoView({ block: 'nearest' });
                     return;
@@ -8359,14 +9502,17 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 const labelText = document.createElement('span');
                 labelText.className = 'prts-panel-item-label';
                 labelText.appendChild(createPrtsIcon(definition.icon));
-                labelText.appendChild(document.createTextNode(definition.label));
+                labelText.appendChild(document.createTextNode(configLabel));
                 const choices = document.createElement('div');
                 choices.className = 'prts-panel-segments';
                 choices.setAttribute('role', 'group');
-                choices.setAttribute('aria-label', definition.label);
+                choices.setAttribute('aria-label', configLabel);
                 definition.options.forEach(value => {
+                    const optionLabel = typeof getConfigOptionLabel === 'function'
+                        ? getConfigOptionLabel(key, value, definition)
+                        : definition.optionLabels[value];
                     const button = createPrtsButton({
-                        className: 'prts-panel-segment', text: definition.optionLabels[value],
+                        className: 'prts-panel-segment', text: optionLabel,
                         pressed: CONFIG[key] === value,
                         onClick: () => onChange(value)
                     });
@@ -8379,50 +9525,51 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 target.appendChild(item);
             } else {
                 target.appendChild(createPrtsSwitch({
-                    label: definition.label, checked: CONFIG[key], configKey: key, icon: definition.icon, onChange
+                    label: configLabel, checked: CONFIG[key], configKey: key, icon: definition.icon, onChange
                 }));
             }
         });
         const blacklistHint = document.createElement('p');
         blacklistHint.className = 'prts-about-description';
-        blacklistHint.textContent = '点击名单中的用户名，可进入主页查看其作业。名单保存在本地，关闭功能会保留名单。';
+        blacklistHint.textContent = tr('settings.blacklistHint', '点击名单中的用户名，可进入主页查看其作业。名单保存在本地，关闭功能会保留名单。');
         blacklist.body.appendChild(blacklistHint);
         const blacklistList = document.createElement('div');
         blacklistList.id = 'prts-blacklist-list';
         blacklist.body.appendChild(blacklistList);
         const updatePreviewLabel = document.createElement('div');
         updatePreviewLabel.className = 'prts-panel-item-label';
-        updatePreviewLabel.textContent = '更新弹窗预览';
+        updatePreviewLabel.textContent = tr('settings.updatePreviewLabel', '更新弹窗预览');
         diagnostics.body.appendChild(updatePreviewLabel);
         const updatePreviewActions = document.createElement('div');
         updatePreviewActions.className = 'prts-panel-actions';
         Object.entries(RELEASE_LEVELS).forEach(([level, text]) => {
             updatePreviewActions.appendChild(createPrtsButton({
-                text, onClick: () => previewScriptUpdate(level)
+                text: typeof getReleaseLevelLabel === 'function' ? getReleaseLevelLabel(level) : text,
+                onClick: () => previewScriptUpdate(level)
             }));
         });
         diagnostics.body.appendChild(updatePreviewActions);
         diagnostics.body.appendChild(createPrtsButton({
-            id: 'prts-activity-preview', text: '模拟活动', pressed: false,
+            id: 'prts-activity-preview', text: tr('settings.activityPreview', '模拟活动'), pressed: false,
             onClick: () => setActivityPreview(!activityPreview)
         }));
         const activityPreviewHint = document.createElement('p');
         activityPreviewHint.className = 'prts-about-description';
-        activityPreviewHint.textContent = '普通关、EX 关立即开放，S 关一分钟后开放。点击关卡会应用到原站筛选；刷新页面结束模拟。';
+        activityPreviewHint.textContent = tr('settings.activityPreviewHint', '普通关、EX 关立即开放，S 关一分钟后开放。点击关卡会应用到原站筛选；刷新页面结束模拟。');
         diagnostics.body.appendChild(activityPreviewHint);
         aboutContent.appendChild(createPrtsButton({
-            className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: '检查脚本更新',
+            className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: tr('settings.checkUpdates', '检查脚本更新'),
             onClick: async event => {
                 const button = event.currentTarget;
                 if (button.getAttribute('aria-busy') === 'true') return;
                 const label = button.querySelector('.bp4-button-text');
                 button.setAttribute('aria-busy', 'true');
                 button.setAttribute('aria-disabled', 'true');
-                label.textContent = '正在检查…';
+                label.textContent = tr('settings.checkingUpdates', '正在检查…');
                 try { await checkScriptUpdates(true); } finally {
                     button.removeAttribute('aria-busy');
                     button.removeAttribute('aria-disabled');
-                    label.textContent = '检查脚本更新';
+                    label.textContent = tr('settings.checkUpdates', '检查脚本更新');
                 }
             }
         }));
@@ -8435,12 +9582,12 @@ ${formatSklandImportSummary(summary)}`, 'success');
         accTitle.className = 'prts-panel-item-label';
         accTitle.appendChild(createPrtsIcon('accounts'));
         const accTitleText = document.createElement('span');
-        accTitleText.textContent = '账号管理';
+        accTitleText.textContent = tr('settings.accountMgmt', '账号管理');
         accTitle.appendChild(accTitleText);
         const accountToolbar = document.createElement('div');
         accountToolbar.className = 'prts-account-toolbar';
         accountToolbar.appendChild(accTitle);
-        accountToolbar.appendChild(createPrtsButton({ id: 'prts-add-account', text: '添加账号', onClick: addAccount }));
+        accountToolbar.appendChild(createPrtsButton({ id: 'prts-add-account', text: tr('settings.addAccount', '添加账号'), onClick: addAccount }));
         accRow.appendChild(accountToolbar);
 
         const accBtnGroup = document.createElement('div');
@@ -8450,20 +9597,22 @@ ${formatSklandImportSummary(summary)}`, 'success');
         accRow.appendChild(accBtnGroup);
         accounts.body.appendChild(accRow);
 
-        const importBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'importOperators', text: '导入干员数据', onClick: handleImport });
+        const importBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'importOperators', text: tr('settings.importOps', '导入干员数据'), onClick: handleImport });
         accounts.body.appendChild(importBtn);
 
-        const sklandBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'skland', text: '森空岛导入', onClick: handleOpenSklandImport });
+        const sklandBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'skland', text: tr('settings.sklandImport', '森空岛导入'), onClick: handleOpenSklandImport });
+        sklandBtn.hidden = enMode;
         accounts.body.appendChild(sklandBtn);
-        const sklandSync = createSubmenu('skland-sync', '森空岛快捷刷新', 'reload', accounts);
+        const sklandSync = createSubmenu('skland-sync', tr('settings.sklandQuickRefresh', '森空岛快捷刷新'), 'reload', accounts);
+        sklandSync.button.hidden = enMode;
         sklandSync.body.appendChild(createSklandSyncControls({ showHeading: false }));
 
         const backupActions = document.createElement('div');
         backupActions.className = 'prts-panel-actions';
 
-        const exportBtn = createPrtsButton({ className: 'prts-btn', icon: 'exportBackup', text: '导出全部配置', onClick: handleExportAccountsBackup });
+        const exportBtn = createPrtsButton({ className: 'prts-btn', icon: 'exportBackup', text: tr('settings.exportBackup', '导出全部配置'), onClick: handleExportAccountsBackup });
 
-        const importBackupBtn = createPrtsButton({ className: 'prts-btn', icon: 'importBackup', text: '导入全部配置', onClick: handleImportAccountsBackup });
+        const importBackupBtn = createPrtsButton({ className: 'prts-btn', icon: 'importBackup', text: tr('settings.importBackup', '导入全部配置'), onClick: handleImportAccountsBackup });
 
         backupActions.appendChild(exportBtn);
         backupActions.appendChild(importBackupBtn);
@@ -8559,7 +9708,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
                     saveConfig();
                 } catch {
                     CONFIG.floatingPosition = previous;
-                    showPrtsToast('悬浮球位置保存失败', 'error', '已恢复原位置，请重新拖动。');
+                    showPrtsToast(
+                        tr('settings.floatPosSaveFailed', '悬浮球位置保存失败'),
+                        'error',
+                        tr('settings.floatPosSaveFailedDetail', '已恢复原位置，请重新拖动。')
+                    );
                 }
                 container.classList.add('is-snapping');
             }

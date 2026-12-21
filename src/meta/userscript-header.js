@@ -1,18 +1,18 @@
 // ==UserScript==
-// @name         Better-PRTS-Plus
-// @namespace    https://github.com/ntgmc/Better-PRTS-Plus
+// @name         Better-PRTS-Plus (Global / EN)
+// @namespace    https://github.com/trzeszczu/Better-PRTS-Plus
 // @version      4.5.0
-// @description  按持有干员和练度筛选 PRTS Plus 作业，支持干员组、多账号切换、干员头像展示和深色模式适配。
-// @author       一只摆烂的42
+// @description  Filter PRTS Plus operations by owned operators and training with Global/EN MAA JSON import, EN/ZH UI, avatars, and dark mode support.
+// @author       一只摆烂的42 (upstream) / trzeszczu (Global fork)
 // @match        https://zoot.plus/*
 // @match        https://prts.plus/*
 // @match        https://www.skland.com/*
 // @match        https://skland.com/*
 // @icon         https://prts.plus/favicon.ico
-// @homepage     https://github.com/ntgmc/Better-PRTS-Plus
-// @supportURL   https://github.com/ntgmc/Better-PRTS-Plus/issues
-// @updateURL    https://gh-proxy.com/https://github.com/ntgmc/Better-PRTS-Plus/releases/latest/download/Better-PRTS-Plus.user.js
-// @downloadURL  https://gh-proxy.com/https://github.com/ntgmc/Better-PRTS-Plus/releases/latest/download/Better-PRTS-Plus.user.js
+// @homepage     https://github.com/trzeszczu/Better-PRTS-Plus
+// @supportURL   https://github.com/trzeszczu/Better-PRTS-Plus/issues
+// @updateURL    https://raw.githubusercontent.com/trzeszczu/Better-PRTS-Plus/main/Better-PRTS-Plus.user.js
+// @downloadURL  https://raw.githubusercontent.com/trzeszczu/Better-PRTS-Plus/main/Better-PRTS-Plus.user.js
 // @grant        GM_info
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -32,8 +32,8 @@
 // ==/UserScript==
 
 /*
-    Better-PRTS-Plus
-    Copyright (C) 2023-2026  ntgmc
+    Better-PRTS-Plus (Global / EN fork)
+    Upstream Copyright (C) 2023-2026  ntgmc
 */
 
 (function() {

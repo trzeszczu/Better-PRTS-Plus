@@ -49,16 +49,14 @@
             if (tag.style.display === 'none') return;
 
             const text = tag.querySelector('.prts-op-img')?.alt || tag.innerText.trim();
-            if (!text || ['普通', '突袭', 'Beta'].includes(text) || text.includes('活动关卡') ||
+            if (!text || ['普通', '突袭', 'Normal', 'Challenge', 'Beta'].includes(text) || text.includes('活动关卡') ||
                 text.includes('|') || text.includes('更新') || text.includes('作者')) return;
 
-            let name = text.split(/\s+/)[0];
-            const isGroup = /^\[.*\]$/.test(name) || tag.classList.contains('prts-op-text');
-            name = name.replace(/^\[|\]$/g, '');
-
-            if (!name) return;
-
+            const trimmed = text.trim();
+            const isGroup = /^\[.*\]$/.test(trimmed) || tag.classList.contains('prts-op-text');
             if (isGroup) {
+                const groupName = trimmed.replace(/^\[|\]$/g, '').split(/\s+/)[0];
+                if (!groupName) return;
                 // 尝试获取悬浮窗组件内部的文本内容
                 const targetNode = tag.closest(BP_SELECTORS.popoverTarget);
                 let groupCandidates = [];
@@ -66,11 +64,17 @@
                     const popoverText = extractPopoverContentFromFiber(targetNode);
                     // 格式化文本 "-> 塞雷娅, 临光" -> ["塞雷娅", "临光"]
                     const cleanStr = popoverText.replace(/^->\s*/, '');
-                    const names = cleanStr.split(/[,，]\s*/).map(s => s.split(/\s+/)[0]).filter(Boolean);
+                    const names = cleanStr.split(/[,，]\s*/).map(entry => {
+                        const parsed = typeof parseOperatorTagText === 'function' ? parseOperatorTagText(entry) : null;
+                        return parsed?.cnName || parsed?.nameKey || entry.split(/\s+/)[0];
+                    }).filter(Boolean);
                     groupCandidates = names.map(n => ({ name: n }));
                 }
-                requiredGroups.push({ name: name, opers: groupCandidates });
+                requiredGroups.push({ name: groupName, opers: groupCandidates });
             } else {
+                const parsed = typeof parseOperatorTagText === 'function' ? parseOperatorTagText(trimmed) : null;
+                const name = parsed?.cnName || parsed?.nameKey || trimmed.split(/\s+/)[0];
+                if (!name) return;
                 requiredOps.push({ name });
             }
         });

@@ -1,8 +1,10 @@
 [
   "src/meta/userscript-header.js",
   "src/core/utils.js",
+  "src/core/i18n.js",
   "src/core/constants.js",
   "src/data/operators.generated.js",
+  "src/data/operator-names-en.js",
   "src/data/module-types.generated.js",
   "src/core/http.js",
   "src/data/resources.js",

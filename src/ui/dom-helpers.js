@@ -52,6 +52,7 @@
         expandSubmenu: 'M5.5 2 4.4 3.1 9.3 8l-4.9 4.9L5.5 14l6-6Z',
         playVideo: 'M1 2h14v12H1Zm1.5 1.5v9h11v-9ZM6 5l5 3-5 3Z',
         externalSource: 'M8 1h7v7h-1.5V3.6L7.1 10 6 8.9l6.4-6.4H8ZM1 4h5v1.5H2.5v8h8V10H12v5H1Z',
+        language: 'M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.5c-.8 0-1.7 1.3-2 3.2h4c-.3-1.9-1.2-3.2-2-3.2Zm-3.4.9A5.5 5.5 0 0 0 2.7 5.7h1.9c.2-1 .5-1.8.9-2.3Zm6.8 0c.4.5.7 1.3.9 2.3h1.9a5.5 5.5 0 0 0-1.9-2.3ZM2.5 7.2c-.1.5-.1 1.1 0 1.6h2c-.1-.5-.1-1.1 0-1.6Zm3.4 0c-.1.5-.1 1.1 0 1.6h4.2c.1-.5.1-1.1 0-1.6Zm5.6 0c.1.5.1 1.1 0 1.6h2c.1-.5.1-1.1 0-1.6Zm-8.8 3.1a5.5 5.5 0 0 0 1.9 2.3c-.4-.5-.7-1.3-.9-2.3Zm3.3 0c.3 1.9 1.2 3.2 2 3.2s1.7-1.3 2-3.2Zm5.4 0c-.2 1-.5 1.8-.9 2.3a5.5 5.5 0 0 0 1.9-2.3Z',
         settings: 'M6.5 1h3l.5 2 1.8.8 1.8-.9 1.5 2.6-1.7 1.2v2.6l1.7 1.2-1.5 2.6-1.8-.9-1.8.8-.5 2h-3L6 13l-1.8-.8-1.8.9L.9 10.5l1.7-1.2V6.7L.9 5.5l1.5-2.6 1.8.9L6 3ZM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'
     };
 
@@ -230,24 +231,32 @@
     }
 
     function createAccountSelect(id, selectedId, onChange) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         let select = document.getElementById(id);
         if (select?.tagName !== 'SELECT') {
             select?.remove();
             select = document.createElement('select');
             select.id = id;
             select.className = 'prts-account-select';
-            select.setAttribute('aria-label', id === 'btn-account' ? '切换当前账号' : '选择导入目标账号');
+            select.setAttribute('aria-label', id === 'btn-account'
+                ? tr('account.selectSwitchAria', '切换当前账号')
+                : tr('account.selectImportAria', '选择导入目标账号'));
         }
         const ids = getAccountIds();
-        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId),
-            id === 'btn-account' ? getAccountOperatorCount(accountId) : null]));
+        const lang = typeof getActiveLanguage === 'function' ? getActiveLanguage() : 'zh';
+        const signature = JSON.stringify([lang, ids.map(accountId => [accountId, getAccountLabel(accountId),
+            id === 'btn-account' ? getAccountOperatorCount(accountId) : null])]);
         if (select.dataset.accounts !== signature) {
             select.replaceChildren(...ids.map(accountId => {
                 const option = document.createElement('option');
                 option.value = String(accountId);
                 const label = getAccountLabel(accountId);
-                const name = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
-                option.textContent = id === 'btn-account' ? `${name} · ${getAccountOperatorCount(accountId)} 人` : name;
+                const defaultLabel = tr('account.defaultLabel', getDefaultAccountLabel(accountId), { id: accountId });
+                const isDefault = label === getDefaultAccountLabel(accountId) || label === defaultLabel;
+                const name = isDefault ? label : tr('account.selectNamedFormat', `${label}（账号 ${accountId}）`, { label, id: accountId });
+                option.textContent = id === 'btn-account'
+                    ? tr('account.countChip', `${name} · ${getAccountOperatorCount(accountId)} 人`, { label: name, count: getAccountOperatorCount(accountId) })
+                    : name;
                 return option;
             }));
             select.dataset.accounts = signature;
@@ -319,8 +328,8 @@
     function showPrtsModal({
         title,
         message,
-        confirmText = '确定',
-        cancelText = '取消',
+        confirmText = typeof t === 'function' ? t('common.ok') : '确定',
+        cancelText = typeof t === 'function' ? t('common.cancel') : '取消',
         cancelValue = null,
         extraAction = null,
         tone = '',
@@ -352,7 +361,7 @@
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button';
             closeBtn.className = 'prts-import-close';
-            closeBtn.setAttribute('aria-label', '关闭窗口');
+            closeBtn.setAttribute('aria-label', typeof t === 'function' ? t('common.closeWindow') : '关闭窗口');
             closeBtn.appendChild(createPrtsIcon('close'));
 
             head.appendChild(titleEl);

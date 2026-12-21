@@ -59,7 +59,7 @@
             const hint = document.createElement('span');
             hint.className = 'prts-training-toggle';
             hint.setAttribute('aria-hidden', 'true');
-            hint.textContent = '详情';
+            hint.textContent = t('card.details');
             heading.appendChild(hint);
         } else {
             label.appendChild(heading);
@@ -78,9 +78,12 @@
     }
 
     function appendTrainingComparisons(content, issues, expanded) {
+        const colItem = t('card.colItem');
+        const colCurrent = t('card.colCurrent');
+        const colRequired = t('card.colRequired');
         const columns = document.createElement('div');
         columns.className = 'prts-training-columns';
-        for (const title of ['项目', '当前', '作业要求']) {
+        for (const title of [colItem, colCurrent, colRequired]) {
             const column = document.createElement('span');
             column.textContent = title;
             columns.appendChild(column);
@@ -96,7 +99,7 @@
                 extra.className = 'prts-training-more';
                 extra.open = Boolean(expanded);
                 const summary = document.createElement('summary');
-                summary.textContent = `还有 ${issues.length - 2} 项，展开查看`;
+                summary.textContent = t('card.moreIssues', { count: issues.length - 2 });
                 extra.appendChild(summary);
                 content.appendChild(extra);
             }
@@ -104,11 +107,11 @@
             section.className = 'prts-training-operator';
             const name = document.createElement('div');
             name.className = 'prts-training-name';
-            name.textContent = operator.name;
+            name.textContent = typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(operator.name) : operator.name;
             if (operator.group) {
                 const group = document.createElement('span');
                 group.className = 'prts-training-group';
-                group.textContent = `干员组：${operator.group}`;
+                group.textContent = t('card.groupLabel', { name: operator.group });
                 name.appendChild(group);
             }
             section.appendChild(name);
@@ -116,14 +119,14 @@
                 const row = document.createElement('div');
                 row.className = `prts-training-row prts-training-${issue.status}`;
                 for (const [className, value, title] of [
-                    ['prts-training-field', issue.label, '项目'],
-                    ['prts-training-current', issue.current, '当前'],
-                    ['prts-training-required', issue.required, '作业要求']
+                    ['prts-training-field', issue.label, colItem],
+                    ['prts-training-current', issue.current, colCurrent],
+                    ['prts-training-required', issue.required, colRequired]
                 ]) {
                     const cell = document.createElement('span');
                     cell.className = className;
                     cell.textContent = value;
-                    cell.setAttribute('aria-label', `${title}：${value}`);
+                    cell.setAttribute('aria-label', t('card.colAria', { title, value }));
                     row.appendChild(cell);
                 }
                 section.appendChild(row);
@@ -152,7 +155,7 @@
                 const label = cardInner.querySelector('.prts-status-label') || document.createElement('div');
                 label.onclick = null;
                 label.onkeydown = null;
-                updateStatusLabel(label, 'prts-status-label prts-label-support', 'pending', '作业数据待核验');
+                updateStatusLabel(label, 'prts-status-label prts-label-support', 'pending', t('card.dataPending'));
                 if (!label.parentElement) cardInner.appendChild(label);
             }
             return diagnostics;
@@ -250,21 +253,22 @@
         let labelText = '';
         let iconText = '';
         let newClass = 'prts-status-label';
+        const displayOp = op => (typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(op) : op);
 
         if (CONFIG.filterMode === 'SUPPORT' && missingCount === 1) {
             newClass += ' prts-label-support';
-            const name = missingOps[0];
+            const name = displayOp(missingOps[0]);
             iconText = 'support';
-            labelText = `需助战：${name}`;
+            labelText = t('card.needSupport', { name });
         } else if (missingCount > 0) {
             newClass += ' prts-label-missing';
-            const listStr = missingOps.slice(0, 3).join('、') + (missingCount > 3 ? '…' : '');
+            const listStr = formatListJoin(missingOps.slice(0, 3).map(displayOp)) + (missingCount > 3 ? '…' : '');
             iconText = lowTraining.length ? 'lowTraining' : 'missingOperators';
-            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人：${listStr}`;
+            labelText = t(lowTraining.length ? 'card.lowTrainingCount' : 'card.missingCount', { count: missingCount, list: listStr });
         }
         if (CONFIG.trainingCheck) {
-            if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
-            if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}未标注练度`;
+            if (!labelText && unknownTraining.length) labelText = t('card.trainingPending', { count: unknownTraining.length });
+            if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}${t('card.unmarkedTraining')}`;
         }
         if (!iconText) {
             iconText = lowTraining.length ? 'lowTraining' : unknownTraining.length ? 'pending' : 'unmarkedTraining';

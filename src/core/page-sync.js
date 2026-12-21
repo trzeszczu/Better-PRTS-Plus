@@ -95,7 +95,8 @@
 
     function syncOperatorMatchingSettings(hidden = CONFIG.hideOperatorMatchingSettings) {
         document.querySelectorAll('button.bp4-button, button.bp6-button').forEach(button => {
-            if (button.textContent.trim() !== '干员匹配设置') return;
+            const label = button.textContent.trim();
+            if (label !== '干员匹配设置' && label !== 'Operator Match Settings') return;
             button.style.display = hidden ? 'none' : '';
             const group = button.parentElement;
             if (group?.matches('div.flex.flex-wrap.items-center.gap-1')) {
@@ -108,7 +109,26 @@
         document.body?.classList.toggle('prts-site-redesign', isPrtsHost() && CONFIG.siteRedesign);
     }
 
+    let lastRenderedLanguage = null;
+
+    function syncUiLanguageChange() {
+        if (typeof getActiveLanguage !== 'function') return;
+        const current = getActiveLanguage();
+        if (lastRenderedLanguage === null) {
+            lastRenderedLanguage = current;
+            return;
+        }
+        if (current === lastRenderedLanguage) return;
+        lastRenderedLanguage = current;
+        document.getElementById('prts-float-container')?.remove();
+        document.getElementById('prts-activity-shortcuts')?.remove();
+        document.getElementById('prts-filter-results')?.remove();
+        document.getElementById('prts-compat-debug-panel')?.remove();
+        requestFilterUpdate({ scope: 'match', forceFull: true });
+    }
+
     function syncPageScaffold(restoreActivityExpansion = false) {
+        syncUiLanguageChange();
         syncFollowedAuthors(restoreActivityExpansion);
         syncSiteRedesign();
         applySidebarCollapse();
@@ -179,7 +199,7 @@
 
             const title = document.createElement('div');
             title.className = 'prts-compat-debug-title';
-            title.textContent = '兼容诊断';
+            title.textContent = t('diag.title');
 
             const summary = document.createElement('div');
             summary.className = 'prts-compat-debug-summary';
@@ -196,10 +216,15 @@
         const diagnostics = getCompatibilityDiagnostics();
         const summary = panel.querySelector('.prts-compat-debug-summary');
         const meta = panel.querySelector('.prts-compat-debug-meta');
-        const timeText = diagnostics.updatedAt ? new Date(diagnostics.updatedAt).toLocaleTimeString() : '未刷新';
+        const timeText = diagnostics.updatedAt ? new Date(diagnostics.updatedAt).toLocaleTimeString() : t('diag.unrefreshed');
 
         if (summary) {
-            summary.textContent = `卡片 ${diagnostics.totalCards} · Fiber ${diagnostics.fiberCards} · fallback ${diagnostics.fallbackCards} · 无有效数据 ${diagnostics.noDataCards}`;
+            summary.textContent = t('diag.summary', {
+                total: diagnostics.totalCards,
+                fiber: diagnostics.fiberCards,
+                fallback: diagnostics.fallbackCards,
+                noData: diagnostics.noDataCards
+            });
         }
         if (meta) {
             meta.textContent = `${diagnostics.route || '/'} · ${timeText}`;

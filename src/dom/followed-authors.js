@@ -86,13 +86,16 @@
             followedAuthorIds.has(String(authorId)) && !isFollowingOnlyList(card);
         cardInner.classList.toggle('prts-followed-card', followed);
         const existing = cardInner.querySelector('.prts-followed-badge');
+        const badgeText = typeof t === 'function' ? t('card.followed') : '已关注';
         if (!followed) {
             existing?.remove();
         } else if (!existing || existing.previousElementSibling !== author) {
             existing?.remove();
             const badge = document.createElement('span');
             badge.className = 'prts-followed-badge';
-            badge.textContent = '已关注';
+            badge.textContent = badgeText;
             author.after(badge);
+        } else if (existing.textContent !== badgeText) {
+            existing.textContent = badgeText;
         }
     }

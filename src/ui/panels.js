@@ -98,10 +98,10 @@
             syncMeta.className = 'prts-account-sync-meta';
             button.appendChild(syncMeta);
             row.appendChild(button);
-            const rename = createPrtsButton({ className: 'prts-account-rename', text: '改名', onClick: () => renameAccount(id) });
+            const rename = createPrtsButton({ className: 'prts-account-rename', text: typeof t === 'function' ? t('common.rename') : '改名', onClick: () => renameAccount(id) });
             row.appendChild(rename);
             const remove = createPrtsButton({
-                className: 'prts-account-rename prts-account-delete', text: '删除',
+                className: 'prts-account-rename prts-account-delete', text: typeof t === 'function' ? t('common.delete') : '删除',
                 disabled: ids.length <= 1, onClick: () => removeAccount(id)
             });
             row.appendChild(remove);
@@ -112,6 +112,8 @@
 
     function createFloatingBall() {
         if (document.getElementById('prts-float-container')) return;
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
+        const enMode = typeof isEnglishLocale === 'function' && isEnglishLocale();
 
         const container = document.createElement('div');
         container.id = 'prts-float-container';
@@ -119,8 +121,8 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'prts-float-btn';
-        btn.title = "脚本设置（可拖拽）";
-        btn.setAttribute('aria-label', '打开脚本设置面板，可拖拽');
+        btn.title = tr('settings.floatTitle', '脚本设置（可拖拽）');
+        btn.setAttribute('aria-label', tr('settings.floatAria', '打开脚本设置面板，可拖拽'));
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-controls', 'prts-settings-panel');
         btn.style.touchAction = 'none';
@@ -130,17 +132,17 @@
         panel.id = 'prts-settings-panel';
         panel.className = 'prts-settings-panel';
         panel.setAttribute('role', 'region');
-        panel.setAttribute('aria-label', 'Better-PRTS-Plus 设置');
+        panel.setAttribute('aria-label', tr('settings.panelAria', 'Better-PRTS-Plus 设置'));
 
         const title = document.createElement('div');
         title.className = 'prts-panel-title';
         const titleText = document.createElement('button');
         titleText.type = 'button';
         titleText.className = 'prts-settings-heading';
-        titleText.textContent = '设置';
+        titleText.textContent = tr('settings.heading', '设置');
         title.appendChild(titleText);
         title.appendChild(createPrtsButton({
-            className: 'prts-btn prts-settings-close', icon: 'close', ariaLabel: '关闭脚本设置面板',
+            className: 'prts-btn prts-settings-close', icon: 'close', ariaLabel: tr('settings.closeAria', '关闭脚本设置面板'),
             onClick: () => {
                 setFloatOpen(false);
                 btn.focus({ preventScroll: true });
@@ -192,7 +194,7 @@
             heading.textContent = label;
             head.appendChild(heading);
             const close = createPrtsButton({
-                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: '返回', ariaLabel: `收起${label}`,
+                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: tr('common.back', '返回'), ariaLabel: tr('settings.collapseAria', `收起${label}`, { label }),
                 onClick: () => setSubmenuOpen(parent)
             });
             head.appendChild(close);
@@ -218,37 +220,38 @@
             submenus.push(submenu);
             return submenu;
         };
-        const cards = createSubmenu('cards', '作业卡片', 'cards');
-        const pageEnhancements = createSubmenu('page', '页面增强', 'pageEnhancements');
-        const blacklist = createSubmenu('blacklist', '黑名单', 'blockUsers');
+        const cards = createSubmenu('cards', tr('settings.groupCards', '作业卡片'), 'cards');
+        const pageEnhancements = createSubmenu('page', tr('settings.groupPage', '页面增强'), 'pageEnhancements');
+        const blacklist = createSubmenu('blacklist', tr('settings.groupBlacklist', '黑名单'), 'blockUsers');
         blacklist.close.id = 'prts-blacklist-close';
-        const accounts = createSubmenu('accounts', '账号与数据', 'accounts');
-        const about = createSubmenu('about', '关于', 'about');
-        const diagnostics = createSubmenu('diagnostics', '诊断', 'compatDebug');
+        const accounts = createSubmenu('accounts', tr('settings.groupAccounts', '账号与数据'), 'accounts');
+        const about = createSubmenu('about', tr('settings.groupAbout', '关于'), 'about');
+        const diagnostics = createSubmenu('diagnostics', tr('settings.groupDiagnostics', '诊断'), 'compatDebug');
         const aboutContent = about.body;
         const aboutName = document.createElement('h3');
         aboutName.className = 'prts-about-name';
-        aboutName.textContent = 'Better-PRTS-Plus';
+        aboutName.textContent = enMode ? 'Better-PRTS-Plus (Global / EN)' : 'Better-PRTS-Plus';
         const aboutVersion = document.createElement('p');
         aboutVersion.className = 'prts-about-version';
-        aboutVersion.textContent = `当前版本 ${GM_info.script.version}`;
+        aboutVersion.textContent = tr('settings.aboutVersion', `当前版本 ${GM_info.script.version}`, { version: GM_info.script.version });
         const aboutDescription = document.createElement('p');
         aboutDescription.className = 'prts-about-description';
-        aboutDescription.textContent = '按持有干员和练度筛选 PRTS Plus 作业，支持多账号管理和页面显示调整。';
+        aboutDescription.textContent = tr('settings.aboutDesc', '按持有干员和练度筛选 PRTS Plus 作业，支持多账号管理和页面显示调整。');
         const aboutCredits = document.createElement('p');
         aboutCredits.className = 'prts-about-credits';
-        aboutCredits.textContent = '作者：一只摆烂的42（ntgmc）\n开源协议：GPL-3.0\n感谢 PRTS Plus 提供作业平台。';
+        aboutCredits.textContent = tr('settings.aboutCredits', '作者：一只摆烂的42（ntgmc）\n开源协议：GPL-3.0\n感谢 PRTS Plus 提供作业平台。');
         aboutContent.appendChild(aboutName);
         aboutContent.appendChild(aboutVersion);
         aboutContent.appendChild(aboutDescription);
         aboutContent.appendChild(aboutCredits);
         const aboutLinks = document.createElement('div');
         aboutLinks.className = 'prts-about-links';
+        const forkRepoUrl = typeof FORK_REPO_URL === 'string' ? FORK_REPO_URL : 'https://github.com/trzeszczu/Better-PRTS-Plus';
         [
-            ['项目主页', 'https://github.com/ntgmc/Better-PRTS-Plus'],
-            ['使用说明', 'https://github.com/ntgmc/Better-PRTS-Plus/blob/main/README.md'],
-            ['问题反馈', 'https://github.com/ntgmc/Better-PRTS-Plus/issues'],
-            ['更新记录', SCRIPT_RELEASE_URL]
+            [tr('settings.linkHomepage', '项目主页'), forkRepoUrl],
+            [tr('settings.linkGuide', '使用说明'), `${forkRepoUrl}/blob/main/README.md`],
+            [tr('settings.linkIssues', '问题反馈'), `${forkRepoUrl}/issues`],
+            [tr('settings.linkReleases', '更新记录'), SCRIPT_RELEASE_URL]
         ].forEach(([text, url]) => {
             const link = document.createElement('a');
             link.className = 'prts-btn';
@@ -266,10 +269,10 @@
         const reloadStatus = document.createElement('div');
         reloadStatus.setAttribute('role', 'status');
         reloadStatus.setAttribute('aria-live', 'polite');
-        reloadStatus.textContent = '已保存，刷新后生效';
+        reloadStatus.textContent = tr('settings.reloadNotice', '已保存，刷新后生效');
         reloadNotice.appendChild(reloadStatus);
         reloadNotice.appendChild(createPrtsButton({
-            text: '立即刷新', icon: 'reload', onClick: () => location.reload()
+            text: tr('settings.reloadNow', '立即刷新'), icon: 'reload', onClick: () => location.reload()
         }));
         panel.appendChild(reloadNotice);
 
@@ -302,10 +305,11 @@
         Object.entries(CONFIG_DEFINITIONS).forEach(([key, definition]) => {
             if (!definition.group) return;
             const target = groupContents[definition.group];
+            const configLabel = typeof getConfigLabel === 'function' ? getConfigLabel(key, definition) : definition.label;
             if (definition.group === '脚本更新') {
                 const groupTitle = document.createElement('div');
                 groupTitle.className = 'prts-panel-title';
-                groupTitle.textContent = definition.group;
+                groupTitle.textContent = tr('settings.groupUpdates', definition.group);
                 target.appendChild(groupTitle);
             }
             const onChange = value => {
@@ -317,7 +321,7 @@
                 } catch {
                     CONFIG[key] = previous;
                     refreshAccountControls();
-                    error.textContent = `未能保存“${definition.label}”，已恢复原设置。请重试。`;
+                    error.textContent = tr('settings.saveError', `未能保存“${configLabel}”，已恢复原设置。请重试。`, { label: configLabel });
                     error.hidden = false;
                     error.scrollIntoView({ block: 'nearest' });
                     return;
@@ -334,14 +338,17 @@
                 const labelText = document.createElement('span');
                 labelText.className = 'prts-panel-item-label';
                 labelText.appendChild(createPrtsIcon(definition.icon));
-                labelText.appendChild(document.createTextNode(definition.label));
+                labelText.appendChild(document.createTextNode(configLabel));
                 const choices = document.createElement('div');
                 choices.className = 'prts-panel-segments';
                 choices.setAttribute('role', 'group');
-                choices.setAttribute('aria-label', definition.label);
+                choices.setAttribute('aria-label', configLabel);
                 definition.options.forEach(value => {
+                    const optionLabel = typeof getConfigOptionLabel === 'function'
+                        ? getConfigOptionLabel(key, value, definition)
+                        : definition.optionLabels[value];
                     const button = createPrtsButton({
-                        className: 'prts-panel-segment', text: definition.optionLabels[value],
+                        className: 'prts-panel-segment', text: optionLabel,
                         pressed: CONFIG[key] === value,
                         onClick: () => onChange(value)
                     });
@@ -354,50 +361,51 @@
                 target.appendChild(item);
             } else {
                 target.appendChild(createPrtsSwitch({
-                    label: definition.label, checked: CONFIG[key], configKey: key, icon: definition.icon, onChange
+                    label: configLabel, checked: CONFIG[key], configKey: key, icon: definition.icon, onChange
                 }));
             }
         });
         const blacklistHint = document.createElement('p');
         blacklistHint.className = 'prts-about-description';
-        blacklistHint.textContent = '点击名单中的用户名，可进入主页查看其作业。名单保存在本地，关闭功能会保留名单。';
+        blacklistHint.textContent = tr('settings.blacklistHint', '点击名单中的用户名，可进入主页查看其作业。名单保存在本地，关闭功能会保留名单。');
         blacklist.body.appendChild(blacklistHint);
         const blacklistList = document.createElement('div');
         blacklistList.id = 'prts-blacklist-list';
         blacklist.body.appendChild(blacklistList);
         const updatePreviewLabel = document.createElement('div');
         updatePreviewLabel.className = 'prts-panel-item-label';
-        updatePreviewLabel.textContent = '更新弹窗预览';
+        updatePreviewLabel.textContent = tr('settings.updatePreviewLabel', '更新弹窗预览');
         diagnostics.body.appendChild(updatePreviewLabel);
         const updatePreviewActions = document.createElement('div');
         updatePreviewActions.className = 'prts-panel-actions';
         Object.entries(RELEASE_LEVELS).forEach(([level, text]) => {
             updatePreviewActions.appendChild(createPrtsButton({
-                text, onClick: () => previewScriptUpdate(level)
+                text: typeof getReleaseLevelLabel === 'function' ? getReleaseLevelLabel(level) : text,
+                onClick: () => previewScriptUpdate(level)
             }));
         });
         diagnostics.body.appendChild(updatePreviewActions);
         diagnostics.body.appendChild(createPrtsButton({
-            id: 'prts-activity-preview', text: '模拟活动', pressed: false,
+            id: 'prts-activity-preview', text: tr('settings.activityPreview', '模拟活动'), pressed: false,
             onClick: () => setActivityPreview(!activityPreview)
         }));
         const activityPreviewHint = document.createElement('p');
         activityPreviewHint.className = 'prts-about-description';
-        activityPreviewHint.textContent = '普通关、EX 关立即开放，S 关一分钟后开放。点击关卡会应用到原站筛选；刷新页面结束模拟。';
+        activityPreviewHint.textContent = tr('settings.activityPreviewHint', '普通关、EX 关立即开放，S 关一分钟后开放。点击关卡会应用到原站筛选；刷新页面结束模拟。');
         diagnostics.body.appendChild(activityPreviewHint);
         aboutContent.appendChild(createPrtsButton({
-            className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: '检查脚本更新',
+            className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: tr('settings.checkUpdates', '检查脚本更新'),
             onClick: async event => {
                 const button = event.currentTarget;
                 if (button.getAttribute('aria-busy') === 'true') return;
                 const label = button.querySelector('.bp4-button-text');
                 button.setAttribute('aria-busy', 'true');
                 button.setAttribute('aria-disabled', 'true');
-                label.textContent = '正在检查…';
+                label.textContent = tr('settings.checkingUpdates', '正在检查…');
                 try { await checkScriptUpdates(true); } finally {
                     button.removeAttribute('aria-busy');
                     button.removeAttribute('aria-disabled');
-                    label.textContent = '检查脚本更新';
+                    label.textContent = tr('settings.checkUpdates', '检查脚本更新');
                 }
             }
         }));
@@ -410,12 +418,12 @@
         accTitle.className = 'prts-panel-item-label';
         accTitle.appendChild(createPrtsIcon('accounts'));
         const accTitleText = document.createElement('span');
-        accTitleText.textContent = '账号管理';
+        accTitleText.textContent = tr('settings.accountMgmt', '账号管理');
         accTitle.appendChild(accTitleText);
         const accountToolbar = document.createElement('div');
         accountToolbar.className = 'prts-account-toolbar';
         accountToolbar.appendChild(accTitle);
-        accountToolbar.appendChild(createPrtsButton({ id: 'prts-add-account', text: '添加账号', onClick: addAccount }));
+        accountToolbar.appendChild(createPrtsButton({ id: 'prts-add-account', text: tr('settings.addAccount', '添加账号'), onClick: addAccount }));
         accRow.appendChild(accountToolbar);
 
         const accBtnGroup = document.createElement('div');
@@ -425,20 +433,22 @@
         accRow.appendChild(accBtnGroup);
         accounts.body.appendChild(accRow);
 
-        const importBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'importOperators', text: '导入干员数据', onClick: handleImport });
+        const importBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'importOperators', text: tr('settings.importOps', '导入干员数据'), onClick: handleImport });
         accounts.body.appendChild(importBtn);
 
-        const sklandBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'skland', text: '森空岛导入', onClick: handleOpenSklandImport });
+        const sklandBtn = createPrtsButton({ className: 'prts-btn prts-account-import', icon: 'skland', text: tr('settings.sklandImport', '森空岛导入'), onClick: handleOpenSklandImport });
+        sklandBtn.hidden = enMode;
         accounts.body.appendChild(sklandBtn);
-        const sklandSync = createSubmenu('skland-sync', '森空岛快捷刷新', 'reload', accounts);
+        const sklandSync = createSubmenu('skland-sync', tr('settings.sklandQuickRefresh', '森空岛快捷刷新'), 'reload', accounts);
+        sklandSync.button.hidden = enMode;
         sklandSync.body.appendChild(createSklandSyncControls({ showHeading: false }));
 
         const backupActions = document.createElement('div');
         backupActions.className = 'prts-panel-actions';
 
-        const exportBtn = createPrtsButton({ className: 'prts-btn', icon: 'exportBackup', text: '导出全部配置', onClick: handleExportAccountsBackup });
+        const exportBtn = createPrtsButton({ className: 'prts-btn', icon: 'exportBackup', text: tr('settings.exportBackup', '导出全部配置'), onClick: handleExportAccountsBackup });
 
-        const importBackupBtn = createPrtsButton({ className: 'prts-btn', icon: 'importBackup', text: '导入全部配置', onClick: handleImportAccountsBackup });
+        const importBackupBtn = createPrtsButton({ className: 'prts-btn', icon: 'importBackup', text: tr('settings.importBackup', '导入全部配置'), onClick: handleImportAccountsBackup });
 
         backupActions.appendChild(exportBtn);
         backupActions.appendChild(importBackupBtn);
@@ -534,7 +544,11 @@
                     saveConfig();
                 } catch {
                     CONFIG.floatingPosition = previous;
-                    showPrtsToast('悬浮球位置保存失败', 'error', '已恢复原位置，请重新拖动。');
+                    showPrtsToast(
+                        tr('settings.floatPosSaveFailed', '悬浮球位置保存失败'),
+                        'error',
+                        tr('settings.floatPosSaveFailedDetail', '已恢复原位置，请重新拖动。')
+                    );
                 }
                 container.classList.add('is-snapping');
             }

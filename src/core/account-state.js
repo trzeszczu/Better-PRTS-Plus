@@ -149,7 +149,7 @@
     function requireAccount(state, accountId) {
         const id = normalizeAccountId(accountId);
         if (id !== Number(accountId) || !Object.prototype.hasOwnProperty.call(state.accountsData, id)) {
-            throw new Error('目标账号已删除，请重新选择账号。');
+            throw new Error(t('account.errDeleted'));
         }
         return id;
     }
@@ -157,7 +157,7 @@
     function createAddedAccountState(state, rawLabel) {
         const next = createAccountState(state);
         const id = next.nextAccountId;
-        if (!Number.isSafeInteger(id + 1)) throw new Error('无法继续添加账号。');
+        if (!Number.isSafeInteger(id + 1)) throw new Error(t('account.errCannotAdd'));
         next.nextAccountId = id + 1;
         next.accountsData[id] = [];
         next.activeAccountId = id;
@@ -167,7 +167,7 @@
     function createRemovedAccountState(state, accountId) {
         const next = createAccountState(state);
         const id = requireAccount(next, accountId);
-        if (getAccountIds(next.accountsData).length <= 1) throw new Error('至少需要保留一个账号。');
+        if (getAccountIds(next.accountsData).length <= 1) throw new Error(t('account.errMinOne'));
         delete next.accountsData[id];
         delete next.accountsTraining[id];
         delete next.accountMeta[id];

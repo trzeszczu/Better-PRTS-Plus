@@ -4,17 +4,18 @@
     let activityShortcutsFilterValue = null;
 
     function setActivityPreview(enabled) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         if (enabled) {
             const levels = (getStageFilter()?.levels || []).filter(level => level.catOne === '活动关卡');
             const names = [...new Set(levels.filter(level => /^[A-Z\d]+-(?:(?:EX|S)-)?\d+$/.test(level.catThree))
                 .map(level => level.catTwo))].slice(0, 2);
             if (!names.length) {
-                showPrtsToast('暂时无法模拟活动', 'warning', '请在作业列表加载关卡后重试。');
+                showPrtsToast(tr('activity.previewUnavailable', '暂时无法模拟活动'), 'warning', tr('activity.previewUnavailableDetail', '请在作业列表加载关卡后重试。'));
                 return;
             }
             const now = Math.floor(Date.now() / 1000);
             activityPreview = names.map((name, index) => ({
-                id: `diagnostic-preview-${index}`, name: `模拟活动 · ${name}`, startTime: now, endTime: now + 3600,
+                id: `diagnostic-preview-${index}`, name: tr('activity.previewName', `模拟活动 · ${name}`, { name }), startTime: now, endTime: now + 3600,
                 groups: [['NORMAL', /^[A-Z\d]+-\d+$/], ['EX', /-EX-\d+$/], ['S', /-S-\d+$/]].map(([kind, pattern]) => ({
                     id: `preview-${kind}`, name: '', kind, startTime: now + (kind === 'S' ? 60 : 0), endTime: now + 3600,
                     stages: levels.filter(level => level.catTwo === name && pattern.test(level.catThree))
@@ -24,7 +25,7 @@
         } else activityPreview = null;
         const button = document.getElementById('prts-activity-preview');
         if (button) {
-            button.textContent = activityPreview ? '结束模拟活动' : '模拟活动';
+            button.textContent = activityPreview ? tr('settings.activityPreviewEnd', '结束模拟活动') : tr('settings.activityPreview', '模拟活动');
             button.setAttribute('aria-pressed', String(Boolean(activityPreview)));
         }
         if (activityPreview) activityShortcutsExpanded = true;
@@ -41,7 +42,8 @@
     }
 
     function formatActivityTime(timestamp) {
-        return new Intl.DateTimeFormat('zh-CN', {
+        const locale = typeof isEnglishLocale === 'function' && isEnglishLocale() ? 'en-US' : 'zh-CN';
+        return new Intl.DateTimeFormat(locale, {
             timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
         }).format(new Date(timestamp * 1000));
     }
@@ -58,6 +60,7 @@
     }
 
     function syncActivityShortcuts(restoreExpanded = false) {
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
         let panel = document.getElementById('prts-activity-shortcuts');
         const filter = (CONFIG.activityShortcuts || activityPreview) && !isFilterDisabledPage() ? getStageFilter() : null;
         const activities = filter ? getActiveActivities(activityPreview || activitySchedule) : [];
@@ -70,12 +73,12 @@
         if (!panel) {
             panel = document.createElement('aside');
             panel.id = 'prts-activity-shortcuts';
-            panel.setAttribute('aria-label', '活动关卡快捷筛选');
+            panel.setAttribute('aria-label', tr('activity.panelAria', '活动关卡快捷筛选'));
             const details = document.createElement('details');
             activityShortcutsExpanded ??= window.innerWidth >= 640;
             details.open = activityShortcutsExpanded;
             const summary = document.createElement('summary');
-            summary.textContent = '活动关卡';
+            summary.textContent = tr('activity.title', '活动关卡');
             summary.onclick = () => { activityShortcutsExpanded = !details.open; };
             details.appendChild(summary);
             const content = document.createElement('div');
@@ -85,7 +88,7 @@
             picker.appendChild(document.createElement('span'));
             const select = document.createElement('select');
             select.className = 'prts-account-select';
-            select.setAttribute('aria-label', '切换活动');
+            select.setAttribute('aria-label', tr('activity.switchAria', '切换活动'));
             select.onchange = () => {
                 activityShortcutsSelectedId = select.value;
                 syncActivityShortcuts();
@@ -98,8 +101,8 @@
             details.appendChild(content);
             panel.appendChild(details);
             panel.appendChild(createPrtsButton({
-                className: 'prts-btn prts-activity-close', icon: 'close', ariaLabel: '关闭活动关卡快捷筛选',
-                title: '关闭后可在设置 → 页面增强中恢复', onClick: () => {
+                className: 'prts-btn prts-activity-close', icon: 'close', ariaLabel: tr('activity.closeAria', '关闭活动关卡快捷筛选'),
+                title: tr('activity.closeTitle', '关闭后可在设置 → 页面增强中恢复'), onClick: () => {
                     if (activityPreview) {
                         setActivityPreview(false);
                         document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
@@ -111,13 +114,13 @@
                         saveConfig();
                     } catch {
                         CONFIG.activityShortcuts = previous;
-                        showPrtsToast('活动浮窗关闭失败', 'error', '已保留浮窗，请重试。');
+                        showPrtsToast(tr('activity.closeFailed', '活动浮窗关闭失败'), 'error', tr('activity.closeFailedDetail', '已保留浮窗，请重试。'));
                         return;
                     }
                     refreshAccountControls();
                     panel.remove();
                     document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
-                    showPrtsToast('已关闭活动关卡快捷筛选', 'info', '可在设置 → 页面增强中重新开启。');
+                    showPrtsToast(tr('activity.closedToast', '已关闭活动关卡快捷筛选'), 'info', tr('activity.closedDetail', '可在设置 → 页面增强中重新开启。'));
                 }
             }));
             document.body.appendChild(panel);
@@ -133,10 +136,12 @@
         }
         activityShortcutsSelectedId = activity.id;
         activityShortcutsFilterValue = filter.value;
-        panel.querySelector('summary').textContent = activities.length > 1 ? `活动关卡 · ${activities.length}` : '活动关卡';
+        panel.querySelector('summary').textContent = activities.length > 1
+            ? tr('activity.titleCount', `活动关卡 · ${activities.length}`, { count: activities.length })
+            : tr('activity.title', '活动关卡');
         const picker = panel.querySelector('.prts-activity-picker');
         picker.hidden = activities.length < 2;
-        picker.querySelector('span').textContent = `进行中活动（${activities.length}）`;
+        picker.querySelector('span').textContent = tr('activity.ongoingCount', `进行中活动（${activities.length}）`, { count: activities.length });
         const select = picker.querySelector('select');
         const optionsSignature = JSON.stringify(activities.map(item => [item.id, item.name]));
         if (select.dataset.signature !== optionsSignature) {
@@ -161,24 +166,28 @@
             body.appendChild(heading);
             const end = document.createElement('p');
             end.className = 'prts-activity-time';
-            end.textContent = `至 ${formatActivityTime(activity.endTime)}（北京时间）`;
+            const endTime = formatActivityTime(activity.endTime);
+            end.textContent = tr('activity.untilTime', `至 ${endTime}（北京时间）`, { time: endTime });
             body.appendChild(end);
             for (const group of activity.groups) {
                 const section = document.createElement('section');
                 const title = document.createElement('h3');
-                const label = { NORMAL: '普通关', EX: 'EX 关', S: 'S 关', OTHER: '特殊关' }[group.kind];
+                const defaultKinds = { NORMAL: '普通关', EX: 'EX 关', S: 'S 关', OTHER: '特殊关' };
+                const label = tr(`activity.kind.${group.kind}`, defaultKinds[group.kind]);
                 title.textContent = `${label}${group.name ? ` · ${group.name}` : ''}`;
                 section.appendChild(title);
                 const status = document.createElement('p');
                 status.className = 'prts-activity-time';
-                status.textContent = group.state === 'upcoming' ? `${formatActivityTime(group.startTime)} 开放（北京时间）`
-                    : group.state === 'ended' ? '已结束' : '已开放';
+                const startTime = formatActivityTime(group.startTime);
+                status.textContent = group.state === 'upcoming'
+                    ? tr('activity.opensAt', `${startTime} 开放（北京时间）`, { time: startTime })
+                    : group.state === 'ended' ? tr('activity.ended', '已结束') : tr('activity.open', '已开放');
                 section.appendChild(status);
                 const buttons = document.createElement('div');
                 buttons.className = 'prts-activity-stages';
                 for (const stage of group.stages) {
                     const button = createPrtsButton({
-                        text: stage.code, ariaLabel: `筛选关卡：${stage.code} ${stage.name}`,
+                        text: stage.code, ariaLabel: tr('activity.stageAria', `筛选关卡：${stage.code} ${stage.name}`, { code: stage.code, name: stage.name }),
                         onClick: () => {
                             const now = Math.floor(Date.now() / 1000);
                             if ((!CONFIG.activityShortcuts && !activityPreview) || now < group.startTime || now > group.endTime) {
@@ -204,8 +213,9 @@
             const level = levels.get(stage.id) || levels.get(stage.levelId);
             button.dataset.stageId = level?.stageId || stage.id;
             button.disabled = group.state !== 'open' || !level;
-            button.title = `${stage.name}${group.state === 'upcoming' ? ' · 尚未开放'
-                : group.state === 'ended' ? ' · 已结束' : !level ? ' · 作业站尚未收录' : ''}`;
+            button.title = `${stage.name}${group.state === 'upcoming' ? tr('activity.stageUpcoming', ' · 尚未开放')
+                : group.state === 'ended' ? tr('activity.stageEnded', ' · 已结束')
+                : !level ? tr('activity.stageUnlisted', ' · 作业站尚未收录') : ''}`;
             button.setAttribute('aria-pressed', String(Boolean(level) && filter.value === level.stageId));
         });
         if (focusedStage) {

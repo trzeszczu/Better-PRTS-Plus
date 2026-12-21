@@ -48,7 +48,7 @@
             content.appendChild(descContainer.firstChild);
         }
         if (content.textContent.trim() === '') {
-            content.textContent = '暂无文字描述';
+            content.textContent = typeof t === 'function' ? t('card.noDescription') : '暂无文字描述';
         }
         descContainer.appendChild(content);
     }
@@ -70,9 +70,9 @@
             linkBtn.target = "_blank";
             linkBtn.rel = "noopener noreferrer";
             linkBtn.className = 'prts-bili-link';
-            linkBtn.setAttribute('aria-label', '打开参考视频');
+            linkBtn.setAttribute('aria-label', typeof t === 'function' ? t('card.openVideoAria') : '打开参考视频');
             linkBtn.appendChild(createPrtsIcon('playVideo'));
-            linkBtn.appendChild(document.createTextNode('参考视频'));
+            linkBtn.appendChild(document.createTextNode(typeof t === 'function' ? t('card.refVideo') : '参考视频'));
             linkBtn.onclick = (e) => e.stopPropagation();
 
             btnContainer.appendChild(linkBtn);
@@ -93,7 +93,7 @@
         descContainer.classList.remove('grow');
         descContainer.style.width = '100%';
         descContainer.tabIndex = 0;
-        descContainer.setAttribute('aria-label', '作业描述');
+        descContainer.setAttribute('aria-label', typeof t === 'function' ? t('card.descriptionAria') : '作业描述');
         descContainer.onclick = event => {
             if (!event.target.closest('a, button')) descContainer.classList.add('prts-desc-dismissed');
         };
@@ -164,7 +164,11 @@
     function applyStageFilter(stageName) {
         const filter = getStageFilter();
         if (!filter) {
-            showPrtsToast('无法应用关卡筛选', 'error', '请刷新页面后重试');
+            showPrtsToast(
+                typeof t === 'function' ? t('card.cannotFilterStage') : '无法应用关卡筛选',
+                'error',
+                typeof t === 'function' ? t('card.cannotFilterStageDetail') : '请刷新页面后重试'
+            );
             return false;
         }
         // 原站筛选器只列出普通关卡，突袭和磨难作业也应选中对应的普通关卡。
@@ -208,7 +212,7 @@
             target.setAttribute('role', 'button');
             target.setAttribute('tabindex', '0');
             const label = badge?.textContent || levelTag?.querySelector('.inline-block.font-bold.my-auto')?.textContent || stageName;
-            target.setAttribute('aria-label', `筛选关卡：${label}`);
+            target.setAttribute('aria-label', typeof t === 'function' ? t('card.filterStageAria', { label }) : `筛选关卡：${label}`);
             target.onclick = event => {
                 if (!CONFIG.clickStageFilter) return;
                 event.preventDefault();
@@ -224,7 +228,10 @@
     function replaceCardOperatorAvatars(cardInner) {
         if (!CONFIG.operatorAvatars) return;
         const labelDiv = Array.from(cardInner.querySelectorAll('div'))
-            .find(div => div.textContent.trim() === '干员/干员组');
+            .find(div => {
+                const text = div.textContent.trim();
+                return text === '干员/干员组' || text === 'Operators/Groups';
+            });
 
         if (labelDiv) {
             const tagsContainer = labelDiv.nextElementSibling;
@@ -243,22 +250,33 @@
 
                     const rawText = tag.textContent.trim();
                     const cleanText = rawText.replace(/^\[|\]$/g, '');
-                    const parts = cleanText.split(/\s+/);
-                    const nameKey = parts[0];
-                    const extraInfo = parts[1] || "";
+                    const parsed = typeof parseOperatorTagText === 'function'
+                        ? parseOperatorTagText(rawText)
+                        : (() => {
+                            const parts = cleanText.split(/\s+/);
+                            const nameKey = parts[0] || '';
+                            const id = OP_ID_MAP[nameKey] || '';
+                            return { nameKey, extraInfo: parts[1] || '', id, cnName: id ? nameKey : '' };
+                        })();
+                    const nameKey = parsed.nameKey;
+                    const extraInfo = parsed.extraInfo || '';
+                    const opId = parsed.id;
+                    const cnName = parsed.cnName || nameKey;
+                    const displayName = opId && typeof getOperatorDisplayName === 'function'
+                        ? getOperatorDisplayName(cnName)
+                        : nameKey;
 
                     let newItem = null;
 
-                    if (OP_ID_MAP[nameKey]) {
-                        const opId = OP_ID_MAP[nameKey];
+                    if (opId) {
                         newItem = document.createElement('div');
                         newItem.className = 'prts-op-item';
                         const img = document.createElement('img');
                         img.src = `/assets/operator-avatars/webp96/${opId}.webp`;
                         img.className = 'prts-op-img';
                         img.loading = "lazy";
-                        img.alt = nameKey;
-                        newItem.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
+                        img.alt = cnName;
+                        newItem.title = `${displayName}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('aria-label', newItem.title);
                         newItem.appendChild(img);
                     } else if (nameKey.length > 0) {
@@ -280,15 +298,15 @@
                     if (!newItem) return;
 
                     const interactiveWrapper = tag.closest(BP_SELECTORS.popoverTarget);
+                    const tooltipText = `${opId ? displayName : nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                     if (interactiveWrapper) {
                         if (!interactiveWrapper.hasAttribute('tabindex')) interactiveWrapper.tabIndex = 0;
-                        interactiveWrapper.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
+                        interactiveWrapper.title = tooltipText;
                         interactiveWrapper.setAttribute('aria-label', interactiveWrapper.title);
                         grid.appendChild(interactiveWrapper);
                         interactiveWrapper.replaceChildren();
                         interactiveWrapper.appendChild(newItem);
                     } else {
-                        const tooltipText = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('data-prts-tooltip', tooltipText);
                         newItem.tabIndex = 0;
                         grid.appendChild(newItem);
@@ -305,14 +323,15 @@
         if (CONFIG.operatorAvatars) {
             document.querySelectorAll('.prts-op-text').forEach(item => {
                 const name = item.firstChild?.textContent.trim();
-                const id = OP_ID_MAP[name];
+                const id = typeof resolveOperatorIdByText === 'function' ? resolveOperatorIdByText(name) : OP_ID_MAP[name];
                 if (!id) return;
+                const cnName = (typeof OP_ID_TO_NAME !== 'undefined' && OP_ID_TO_NAME[id]) || name;
                 const skill = item.querySelector('.prts-op-skill');
                 const img = document.createElement('img');
                 img.src = `/assets/operator-avatars/webp96/${id}.webp`;
                 img.className = 'prts-op-img';
                 img.loading = 'lazy';
-                img.alt = name;
+                img.alt = cnName;
                 item.classList.replace('prts-op-text', 'prts-op-item');
                 item.replaceChildren(img);
                 if (skill) item.appendChild(skill);
@@ -342,27 +361,42 @@
 
         const text = content.innerText.trim();
         const cleanText = text.replace(/^->\s*/, '');
-        const firstWord = cleanText.split(/[\s,，]+/)[0];
-        const isSingleOperator = OP_ID_MAP[firstWord];
+        const firstEntry = cleanText.split(/[,，]/)[0].trim();
+        const firstParsed = typeof parseOperatorTagText === 'function'
+            ? parseOperatorTagText(firstEntry)
+            : (() => {
+                const firstWord = firstEntry.split(/\s+/)[0] || '';
+                return { id: OP_ID_MAP[firstWord] || '' };
+            })();
+        const isSingleOperator = Boolean(firstParsed.id);
         const hasOperatorSeparator = text.includes(',') || text.includes('，');
 
         if (!text.startsWith('->') && !hasOperatorSeparator && !isSingleOperator) return;
 
         const rawList = cleanText.split(/[,，]\s*/);
-        const validOps =[];
+        const validOps = [];
         let hasUnknownOps = false;
 
         rawList.forEach(entry => {
-            const parts = entry.trim().split(/\s+/);
-            const name = parts[0];
-            const skill = parts[1] || "";
-            if (!name) return;
+            const trimmed = entry.trim();
+            if (!trimmed) return;
+            const parsed = typeof parseOperatorTagText === 'function'
+                ? parseOperatorTagText(trimmed)
+                : (() => {
+                    const parts = trimmed.split(/\s+/);
+                    const name = parts[0] || '';
+                    const id = OP_ID_MAP[name] || '';
+                    return { nameKey: name, extraInfo: parts[1] || '', id, cnName: id ? name : '' };
+                })();
+            if (!parsed.nameKey) return;
 
-            if (OP_ID_MAP[name]) {
-                validOps.push({ name: name, id: OP_ID_MAP[name], skill: skill });
+            if (parsed.id) {
+                const cnName = parsed.cnName || parsed.nameKey;
+                const displayName = typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(cnName) : cnName;
+                validOps.push({ name: displayName, cnName, id: parsed.id, skill: parsed.extraInfo || '' });
             } else {
                 hasUnknownOps = true;
-                reportUnknownOperatorName(name, { source: 'popover', example: cleanText });
+                reportUnknownOperatorName(parsed.nameKey, { source: 'popover', example: cleanText });
             }
         });
 
@@ -374,14 +408,17 @@
             validOps.forEach(op => {
                 const item = document.createElement('div');
                 item.className = 'prts-popover-item';
-                item.title = `${op.name} ${op.skill ? '(技能 ' + op.skill + ')' : ''}`;
+                const skillText = op.skill
+                    ? ` (${typeof t === 'function' ? t('card.popoverSkill', { skill: op.skill }) : `技能 ${op.skill}`})`
+                    : '';
+                item.title = `${op.name}${skillText}`;
                 item.tabIndex = 0;
                 item.setAttribute('aria-label', item.title);
 
                 const img = document.createElement('img');
                 img.src = `/assets/operator-avatars/webp96/${op.id}.webp`;
                 img.className = 'prts-popover-img';
-                img.alt = op.name;
+                img.alt = op.cnName;
 
                 item.appendChild(img);
                 if (op.skill) {
@@ -402,19 +439,20 @@
     function createDialogTag(text) {
         const tag = document.createElement('span');
         tag.classList.add('prts-dialog-tag');
+        const tr = (key, fallback) => typeof t === 'function' ? t(key) : fallback;
 
-        if (text.includes('升级') || text.includes('优化') || text.includes('更新')) {
+        if (text.includes('升级') || text.includes('优化') || text.includes('更新') || /update|upgrade|improv|optimiz/i.test(text)) {
             tag.classList.add('prts-tag-update');
-            tag.textContent = '更新';
-        } else if (text.includes('修复') || text.includes('问题') || text.includes('Bug')) {
+            tag.textContent = tr('tag.update', '更新');
+        } else if (text.includes('修复') || text.includes('问题') || /bug|fix|issue|maint/i.test(text)) {
             tag.classList.add('prts-tag-fix');
-            tag.textContent = '维护';
-        } else if (text.includes('活动') || text.includes('关卡')) {
+            tag.textContent = tr('tag.fix', '维护');
+        } else if (text.includes('活动') || text.includes('关卡') || /event|stage/i.test(text)) {
             tag.classList.add('prts-tag-event');
-            tag.textContent = '活动';
+            tag.textContent = tr('tag.event', '活动');
         } else {
             tag.classList.add('prts-tag-note');
-            tag.textContent = '通知';
+            tag.textContent = tr('tag.note', '通知');
         }
 
         return tag;
@@ -426,7 +464,7 @@
         if (!dialog || dialog.dataset.contentOptimized) return;
 
         const title = dialog.querySelector(BP_SELECTORS.heading);
-        if (title && title.innerText.includes('公告')) {
+        if (title && (title.innerText.includes('公告') || /announcement/i.test(title.innerText))) {
             const contentBody = dialog.querySelector('.markdown-body');
             if (contentBody) {
                 const headers = contentBody.querySelectorAll('h2');

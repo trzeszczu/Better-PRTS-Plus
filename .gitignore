@@ -16,6 +16,7 @@ tool/*
 !tool/check-followed-authors.js
 !tool/check-blocked-authors.js
 !tool/test-blocked-authors.js
+!tool/test-global-en.js
 !tool/operator-data-update-summary.json
 !tool/upload-release.ps1
 !tool/publish-release.ps1

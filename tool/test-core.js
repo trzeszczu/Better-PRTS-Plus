@@ -5445,6 +5445,7 @@ test('invalid follow responses and disabling during a request cannot publish par
 
 require('./test-blocked-authors')({ assert, test, normalizeConfig, CONFIG_KEY, createAccountPage, createFollowedAuthorsHarness, createTestElement, hostObject });
 require('./test-skland-sync')({ assert, test, createAccountState, serializeAccountState, createAccountPage, hostObject, hostArray });
+require('./test-global-en')({ assert, test, parseImportedOperators, createTestElement, hostObject });
 
 (async () => {
   for (const { name, fn } of tests) {

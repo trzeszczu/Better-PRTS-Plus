@@ -71,7 +71,7 @@
             refreshAccountStateUi();
             if (restoreFocus) document.getElementById('btn-account')?.focus({ preventScroll: true });
         } catch (error) {
-            showPrtsToast('切换账号失败', 'error', error.message);
+            showPrtsToast(t('account.switchFailed'), 'error', error.message);
         }
     }
 
@@ -93,22 +93,22 @@
             const id = normalizeAccountId(btn.dataset.id);
             const label = getAccountLabel(id);
             btn.querySelector('.prts-account-name').textContent = label;
-            btn.querySelector('.prts-account-count').textContent = `${getAccountOperatorCount(id)} 名干员`;
+            btn.querySelector('.prts-account-count').textContent = t('account.countText', { count: getAccountOperatorCount(id) });
             btn.title = formatAccountSklandTitle(id);
-            btn.setAttribute('aria-label', `切换到 ${label}`);
+            btn.setAttribute('aria-label', t('account.ariaSwitchTo', { label }));
             btn.setAttribute('aria-pressed', String(id === activeAccountId));
             btn.classList.toggle('active', id === activeAccountId);
             const row = btn.closest('.prts-account-row');
             row.classList.toggle('is-active', id === activeAccountId);
-            row.querySelector('.prts-account-rename').setAttribute('aria-label', `重命名 ${label}`);
+            row.querySelector('.prts-account-rename').setAttribute('aria-label', t('account.ariaRename', { label }));
             const removeButton = row.querySelector('.prts-account-delete');
-            removeButton.setAttribute('aria-label', `删除 ${label}`);
+            removeButton.setAttribute('aria-label', t('account.ariaDelete', { label }));
             removeButton.disabled = !canRemove;
-            removeButton.title = canRemove ? `删除 ${label}` : '至少需要保留一个账号';
+            removeButton.title = canRemove ? t('account.ariaDelete', { label }) : t('account.minOneAccountTitle');
 
             const syncMetaEl = btn.querySelector('.prts-account-sync-meta');
             if (syncMetaEl) {
-                const meta = getAccountSklandSyncMeta(id);
+                const meta = isEnglishLocale() ? null : getAccountSklandSyncMeta(id);
                 syncMetaEl.textContent = meta ? `森空岛 · ${new Date(meta.importedAt).toLocaleString(undefined, {
                     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
                 })}` : '';
@@ -136,6 +136,7 @@
 
     async function confirmOperatorImport(accountId, names, training, sourceLabel) {
         const id = normalizeAccountId(accountId);
+        const displayOp = op => (typeof getOperatorDisplayName === 'function' ? getOperatorDisplayName(op) : op);
         while (true) {
             const resolved = resolveStoredAccountState(readAccountStorageSnapshot());
             reportAccountStateDiagnostics(resolved.diagnostics);
@@ -143,27 +144,43 @@
             requireAccount(state, id);
             const diff = getOperatorImportDiff(state.accountsData[id], names, state.accountsTraining[id], training);
             const danger = diff.removed > 0 || diff.decreasedTrainingNames.length > 0 || diff.clearedTrainingNames.length > 0;
+            const targetLabel = state.accountMeta[id].labelSource === 'default'
+                ? t('account.defaultLabel', { id })
+                : state.accountMeta[id].label;
             const lines = [
-                `导入到：${state.accountMeta[id].label}（账号 ${id}）`,
-                `来源：${sourceLabel || '导入内容'}`,
-                `当前 ${state.accountsData[id].length} 名 → 导入后 ${diff.total} 名`,
-                `新增 ${diff.added} 名 / 移除 ${diff.removed} 名`,
-                diff.trainingCount ? `含练度数据：${diff.trainingCount} / ${diff.total} 名干员` : '不包含练度数据',
-                '导入会替换此账号的干员名单和练度。'
+                t('import.confirmTarget', { label: targetLabel, id }),
+                t('import.sourcePrefix', { source: sourceLabel || t('import.sourceDefault') }),
+                t('import.confirmCountChange', { before: state.accountsData[id].length, after: diff.total }),
+                t('import.confirmDiff', { added: diff.added, removed: diff.removed }),
+                diff.trainingCount
+                    ? t('import.confirmTrainingCount', { count: diff.trainingCount, total: diff.total })
+                    : t('import.confirmNoTraining'),
+                t('import.confirmReplaceNote')
             ];
-            if (diff.removed) lines.push(`将移除 ${diff.removed} 名干员：${diff.removedNames.join('、')}`);
+            if (diff.removed) {
+                lines.push(t('import.confirmRemoved', {
+                    count: diff.removed,
+                    list: formatListJoin(diff.removedNames.map(displayOp))
+                }));
+            }
             if (diff.decreasedTrainingNames.length) {
-                lines.push(`练度将降低的干员（${diff.decreasedTrainingNames.length} 名）：${diff.decreasedTrainingNames.join('、')}`);
+                lines.push(t('import.confirmDecreased', {
+                    count: diff.decreasedTrainingNames.length,
+                    list: formatListJoin(diff.decreasedTrainingNames.map(displayOp))
+                }));
             }
             if (diff.clearedTrainingNames.length) {
-                lines.push(`将清空部分或全部练度的干员（${diff.clearedTrainingNames.length} 名）：${diff.clearedTrainingNames.join('、')}`);
+                lines.push(t('import.confirmCleared', {
+                    count: diff.clearedTrainingNames.length,
+                    list: formatListJoin(diff.clearedTrainingNames.map(displayOp))
+                }));
             }
-            if (danger) lines.push('请核对目标账号和数据来源，再确认是否覆盖已有数据。');
+            if (danger) lines.push(t('import.confirmDangerNote'));
             const confirmed = await showPrtsConfirm({
-                title: danger ? '导入将覆盖已有数据' : '导入预览',
+                title: danger ? t('import.confirmDangerTitle') : t('import.confirmPreviewTitle'),
                 message: lines.join('\n'),
-                confirmText: danger ? '确认覆盖并导入' : '确认导入',
-                cancelText: '取消',
+                confirmText: danger ? t('import.confirmDangerBtn') : t('import.confirmBtn'),
+                cancelText: t('common.cancel'),
                 tone: danger ? 'danger' : ''
             });
             if (!confirmed) return null;
@@ -179,13 +196,13 @@
         const accountId = normalizeAccountId(id);
         const currentLabel = getAccountLabel(accountId);
         const rawLabel = await showPrtsPrompt({
-            title: `重命名账号 ${accountId}`,
-            message: '填写新的账号昵称，留空恢复默认名称。',
-            inputLabel: '账号昵称',
+            title: t('account.renameTitle', { id: accountId }),
+            message: t('account.renameMessage'),
+            inputLabel: t('account.nicknameLabel'),
             defaultValue: currentLabel,
             maxLength: ACCOUNT_LABEL_MAX_LENGTH,
-            confirmText: '保存',
-            cancelText: '取消'
+            confirmText: t('common.save'),
+            cancelText: t('common.cancel')
         });
         if (rawLabel === null) return;
 
@@ -193,25 +210,28 @@
             const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
             commitAccountState(createRenamedAccountState(latest, accountId, rawLabel));
             refreshAccountStateUi();
-            showPrtsToast('账号名称已更新', 'success', `${getAccountLabel(accountId)} / ${getAccountOperatorCount(accountId)} 名干员`);
+            showPrtsToast(t('account.renamedToast'), 'success', t('account.renamedDetail', {
+                label: getAccountLabel(accountId),
+                count: getAccountOperatorCount(accountId)
+            }));
         } catch (error) {
-            showPrtsToast('重命名失败', 'error', error.message);
+            showPrtsToast(t('account.renameFailed'), 'error', error.message);
         }
     }
 
     async function addAccount() {
         const label = await showPrtsPrompt({
-            title: '添加账号', message: '填写账号昵称，留空使用默认名称。', inputLabel: '账号昵称',
-            maxLength: ACCOUNT_LABEL_MAX_LENGTH, confirmText: '添加', cancelText: '取消'
+            title: t('account.addTitle'), message: t('account.addMessage'), inputLabel: t('account.nicknameLabel'),
+            maxLength: ACCOUNT_LABEL_MAX_LENGTH, confirmText: t('common.add'), cancelText: t('common.cancel')
         });
         if (label === null) return;
         try {
             const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
             commitAccountState(createAddedAccountState(latest, label));
             refreshAccountStateUi();
-            showPrtsToast('账号已添加', 'success', `已切换到 ${getAccountLabel(activeAccountId)}，可导入干员数据。`);
+            showPrtsToast(t('account.addedToast'), 'success', t('account.addedDetail', { label: getAccountLabel(activeAccountId) }));
         } catch (error) {
-            showPrtsToast('添加账号失败', 'error', error.message);
+            showPrtsToast(t('account.addFailed'), 'error', error.message);
         }
     }
 
@@ -220,11 +240,14 @@
             while (true) {
                 const state = resolveStoredAccountState(readAccountStorageSnapshot()).state;
                 const id = requireAccount(state, accountId);
-                if (getAccountIds(state.accountsData).length <= 1) throw new Error('至少需要保留一个账号。');
+                if (getAccountIds(state.accountsData).length <= 1) throw new Error(t('account.errMinOne'));
+                const targetLabel = state.accountMeta[id].labelSource === 'default'
+                    ? t('account.defaultLabel', { id })
+                    : state.accountMeta[id].label;
                 const confirmed = await showPrtsConfirm({
-                    title: '删除账号',
-                    message: `确认删除 ${state.accountMeta[id].label}（账号 ${id}）？该账号的干员名单（${state.accountsData[id].length} 名）、练度、同步记录及保存的森空岛登录凭据将一并删除，无法撤销。`,
-                    confirmText: '确认删除', cancelText: '取消', tone: 'danger'
+                    title: t('account.deleteTitle'),
+                    message: t('account.deleteMessage', { label: targetLabel, id, count: state.accountsData[id].length }),
+                    confirmText: t('account.deleteConfirm'), cancelText: t('common.cancel'), tone: 'danger'
                 });
                 if (!confirmed) return;
                 const latest = resolveStoredAccountState(readAccountStorageSnapshot()).state;
@@ -235,11 +258,11 @@
                 refreshAccountStateUi(true);
                 refreshSklandSyncControls();
                 document.getElementById('prts-add-account')?.focus({ preventScroll: true });
-                showPrtsToast('账号已删除', 'success');
+                showPrtsToast(t('account.deletedToast'), 'success');
                 return;
             }
         } catch (error) {
-            showPrtsToast('删除账号失败', 'error', error.message);
+            showPrtsToast(t('account.deleteFailed'), 'error', error.message);
         }
     }
 
@@ -264,12 +287,14 @@
         const accountId = normalizeAccountId(id);
         const label = getAccountLabel(accountId);
         const lines = [
-            `切换到 ${label}（账号 ${accountId}）`,
-            `${getAccountOperatorCount(accountId)} 名干员`
+            t('account.titleSwitchTo', { label, id: accountId }),
+            t('account.countText', { count: getAccountOperatorCount(accountId) })
         ];
-        const skland = getAccountSklandSyncMeta(accountId);
-        const sklandSummary = formatSklandSyncSummary(skland, { includeDetail: true });
-        if (sklandSummary) lines.push(sklandSummary);
+        if (!isEnglishLocale()) {
+            const skland = getAccountSklandSyncMeta(accountId);
+            const sklandSummary = formatSklandSyncSummary(skland, { includeDetail: true });
+            if (sklandSummary) lines.push(sklandSummary);
+        }
         return lines.join('\n');
     }
 

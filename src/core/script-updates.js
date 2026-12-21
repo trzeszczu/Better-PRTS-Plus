@@ -177,6 +177,16 @@
     betterPrtsDebug.previewScriptUpdate = previewScriptUpdate;
 
     function checkScriptUpdates(manual = false) {
+        if (typeof FORK_UPDATES_MANAGED_BY_USERSCRIPT_MANAGER !== 'undefined' && FORK_UPDATES_MANAGED_BY_USERSCRIPT_MANAGER) {
+            if (manual) {
+                showPrtsToast(
+                    typeof t === 'function' ? t('update.forkManagedTitle') : '脚本更新由脚本管理器接管',
+                    'info',
+                    typeof t === 'function' ? t('update.forkManagedDetail') : '当前为 Global/EN 分支，请通过 Tampermonkey 检查 trzeszczu/Better-PRTS-Plus 更新。'
+                );
+            }
+            return Promise.resolve(false);
+        }
         if (manual) scriptUpdateManual = true;
         if (scriptUpdatePending) return scriptUpdatePending;
         if (!manual && !scriptUpdateManifest && Date.now() - scriptUpdateAttemptedAt < 5 * 60 * 1000) return Promise.resolve(false);

@@ -41,6 +41,7 @@
         validateResourceData(data);
         Object.keys(OP_ID_MAP).forEach(name => delete OP_ID_MAP[name]);
         data.operators.forEach(op => { OP_ID_MAP[op.name] = op.id; });
+        if (typeof rebuildOperatorReverseMaps === 'function') rebuildOperatorReverseMaps();
         Object.keys(OP_MODULE_TYPES).forEach(id => delete OP_MODULE_TYPES[id]);
         Object.assign(OP_MODULE_TYPES, data.moduleTypes);
         resourceVersion = data.resourceVersion;
@@ -60,7 +61,13 @@
     function updateResources() {
         if (resourceUpdatePending) return resourceUpdatePending;
         if (Date.now() - resourceCheckedAt < RESOURCE_CHECK_INTERVAL_MS) return Promise.resolve(false);
-        const updateToast = showPrtsToast('正在更新干员与模组数据…', 'loading', '正在下载数据，请稍候。', 0);
+        const tr = (key, fallback, params) => typeof t === 'function' ? t(key, params) : fallback;
+        const updateToast = showPrtsToast(
+            tr('resource.updatingTitle', '正在更新干员与模组数据…'),
+            'loading',
+            tr('resource.updatingDetail', '正在下载数据，请稍候。'),
+            0
+        );
         resourceUpdatePending = downloadFirstValidJson(RESOURCE_URLS, validateResourceData, 2 * 1024 * 1024).then(data => {
             applyResourceData(data);
             resourceCheckedAt = Date.now();
@@ -72,13 +79,22 @@
                 console.warn('[Better PRTS] 资源缓存保存失败，本页已更新', error);
             }
             if (isPrtsHost()) refreshResourceViews();
-            updateToast(cacheSaved ? '数据更新成功' : '数据已更新，缓存保存失败', cacheSaved ? 'success' : 'warning',
-                cacheSaved ? '干员与模组数据已更新。' : '本页已使用最新数据，下次打开页面将重新同步。');
+            updateToast(
+                cacheSaved ? tr('resource.updatedTitle', '数据更新成功') : tr('resource.updatedCacheFailedTitle', '数据已更新，缓存保存失败'),
+                cacheSaved ? 'success' : 'warning',
+                cacheSaved ? tr('resource.updatedDetail', '干员与模组数据已更新。') : tr('resource.updatedCacheFailedDetail', '本页已使用最新数据，下次打开页面将重新同步。')
+            );
             return true;
         }).catch(error => {
             console.warn('[Better PRTS] 资源更新失败，继续使用已有资源', error);
-            const detail = error instanceof AggregateError ? '所有资源下载源均不可用，请稍后重试。' : error.message || '请稍后重试。';
-            updateToast('干员与模组数据更新失败', 'error', `${detail}\n继续使用已有数据。`);
+            const detail = error instanceof AggregateError
+                ? tr('resource.allSourcesUnavailable', '所有资源下载源均不可用，请稍后重试。')
+                : error.message || tr('common.retryLater', '请稍后重试。');
+            updateToast(
+                tr('resource.failedTitle', '干员与模组数据更新失败'),
+                'error',
+                tr('resource.keepExisting', `${detail}\n继续使用已有数据。`, { detail })
+            );
             return false;
         }).finally(() => {
             resourceUpdatePending = null;
